@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/testing/OVERVIEW.md)
-
 # Testing overview
 
 ## Scope
@@ -18,6 +16,6 @@ Sources: the root [`package.json`](../../../package.json) test chain, per-worksp
 
 ## Conventions
 
-- One entry point: `npm test` at the repo root runs bootstrap and hook checks, then server, cli, and client workspaces in order.
+- One entry point: `bun run test` at the repo root runs bootstrap and hook checks, then server, cli, and client workspaces in order.
 - Server tests are deterministic and side-effect aware: no live provider calls, servers bound to `127.0.0.1`, shared state isolated by running files serially in forked pools.
-- CI runs the same steps on Node 20, 22 and 24, the supported Node range. If `npm test && npm run lint && npm run build` passes locally, CI should agree.
+- CI runs the same steps on Node 20, 22 and 24, the supported Node range. If `bun run test && bun run lint && bun run build` passes locally, CI should agree.

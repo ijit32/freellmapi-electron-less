@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/api/01-rest-api.md)
-
 # API reference
 
 [← Back to README](../README.md) · [Documentation index](../README.md)

@@ -1,17 +1,15 @@
-**English** · [简体中文](../../zh-cn/install/01-install.md)
-
 # Install & deploy
 
 [← Back to README](../README.md) · [Documentation index](../README.md)
 
-Everything about getting FreeLLMAPI running: the one-liner, Docker Compose, local development, declarative config, production builds, the desktop app, where your data lives, and how to reset a password, read the logs, or uninstall.
+Everything about getting FreeLLMAPI running: the one-liner, Docker Compose, local development, declarative config, production builds, running from the terminal, where your data lives, and how to reset a password, read the logs, or uninstall.
 
 - [Quick start (one-liner)](#quick-start-one-liner)
 - [Docker Compose](#docker-compose)
 - [Local development](#local-development)
 - [Declarative startup config](#declarative-startup-config)
 - [Docker image & operations](#docker-image--operations)
-- [Desktop app](#desktop-app)
+- [Run from the terminal](#run-from-the-terminal)
 - [Credentials and where your data lives](#credentials-and-where-your-data-lives)
 - [FAQ: passwords, logs, uninstall](#faq-passwords-logs-uninstall)
 
@@ -25,7 +23,7 @@ curl -fsSL https://freellmapi.co/install.sh | bash
 
 Prefer to read before you pipe to bash? [The script is here](https://freellmapi.co/install.sh). Re-running it is safe: your `.env` (and encryption key) is preserved and the container updates to `:latest`. Override the defaults with `FREELLMAPI_DIR`, `PORT`, or `HOST_BIND` env vars.
 
-On Windows, the easiest path is the desktop app from the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** (signed, so Smart App Control allows it, and updated by the Store), or the unsigned **[`.exe` installer from Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest)** ([below](#desktop-app)); the Docker steps work in WSL or any bash shell.
+On Windows, the Docker steps work in WSL or any bash shell, or use the Node terminal launcher ([below](#run-from-the-terminal)) from PowerShell.
 
 On Android, see the experimental [Termux installation guide](02-android-termux.md). It uses Node's built-in SQLite driver and does not require the Android NDK.
 
@@ -86,26 +84,26 @@ docker compose up -d
 
 ## Local development
 
-**Prerequisites:** Node.js 20.18 or later, below 25 (`>=20.18.0 <25.0.0` in `package.json` `engines`), npm 10+.
+**Prerequisites:** Node.js 20.18 or later, below 25 (`>=20.18.0 <25.0.0` in `package.json` `engines`), and Bun 1.3+ for module management. Bun only installs dependencies and runs build scripts — the launcher and the Express server run on Node.js.
 
 *On macOS / Linux (Bash):*
 ```bash
 git clone https://github.com/tashfeenahmed/freellmapi.git
 cd freellmapi
-npm install
+bun install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
-npm run dev
+bun run dev
 ```
 
 *On Windows (PowerShell):*
 ```powershell
 git clone https://github.com/tashfeenahmed/freellmapi.git
 cd freellmapi
-npm install
+bun install
 $ENCRYPTION_KEY = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 "ENCRYPTION_KEY=$ENCRYPTION_KEY`nPORT=3001" | Out-File -Encoding utf8 .env
-npm run dev
+bun run dev
 ```
 
 `ENCRYPTION_KEY` is required for startup. When `NODE_ENV` is not `production`
@@ -127,11 +125,11 @@ NEW_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"
 
 # 2. Preview (reads only, writes nothing)
 cd server
-ENCRYPTION_KEY=<old key> npm run rotate-encryption-key -- \
+ENCRYPTION_KEY=<old key> bun run rotate-encryption-key -- \
   --new-key "$NEW_KEY" --dry-run
 
 # 3. Rotate for real
-ENCRYPTION_KEY=<old key> npm run rotate-encryption-key -- --new-key "$NEW_KEY"
+ENCRYPTION_KEY=<old key> bun run rotate-encryption-key -- --new-key "$NEW_KEY"
 ```
 
 `--old-key <hex>` overrides the key read from `ENCRYPTION_KEY`, and
@@ -140,7 +138,7 @@ is written unless every value decrypts, so a wrong old key aborts with a
 non-zero exit and an untouched database.
 
 Then put the new key in `.env` (`ENCRYPTION_KEY=$NEW_KEY`) and restart. The
-Docker image has no `tsx` and no TypeScript sources, so `npm run
+Docker image has no `tsx` and no TypeScript sources, so `bun run
 rotate-encryption-key` does not work there. Stop the container
 (`docker compose stop freellmapi`) and run the compiled script in a one-off
 container, which reads the old key from `.env` and uses the mounted database:
@@ -158,12 +156,12 @@ does not shrink it; run `VACUUM` while the app is stopped to reclaim disk space.
 
 Open http://localhost:5173 (the Vite dev UI), add your provider keys on the **Keys** page, reorder the **Fallback Chain** to taste, and grab your unified API key from the **Keys** page header. That unified key is what you point your OpenAI SDK at.
 
-> **Reaching the dev UI from another device on your LAN?** Use `npm run dev:lan` — it passes `--host` through to Vite, which then prints a `Network: http://<your-ip>:5173` URL you can open from a phone or another machine. (Plain `npm run dev -- --host` does *not* work here: the root `dev` script is a `concurrently` wrapper, so the flag never reaches Vite.) API calls go through Vite's dev proxy, so no extra server config is needed.
+> **Reaching the dev UI from another device on your LAN?** Use `bun run dev:lan` — it passes `--host` through to Vite, which then prints a `Network: http://<your-ip>:5173` URL you can open from a phone or another machine. (Plain `bun run dev -- --host` does *not* work here: the root `dev` script is a `concurrently` wrapper, so the flag never reaches Vite.) API calls go through Vite's dev proxy, so no extra server config is needed.
 
 For a production build without Docker:
 
 ```bash
-npm run build
+bun run build
 node server/dist/index.js     # server + dashboard both served on :3001
 ```
 
@@ -304,79 +302,117 @@ backup periodically. If `FREEAPI_DB_BACKUP_KEY` is omitted, the app uses
 
 More Docker operations and examples live in [docker/README.md](../../../docker/README.md).
 
-## Desktop app
+## Run from the terminal
 
-A native menu-bar app lives in [`desktop/`](../../../desktop): the entire router +
-dashboard running locally from your tray, with a glass popover showing live
-request stats.
+No Electron and no tray — a single Node process serves the API and the
+dashboard. `node freellmapi.mjs` (wrapped by `bun run start`) sets up a data
+directory, mints the encryption key on first run, picks a free port, and runs
+the standalone Express server (`server/dist/index.js`).
 
-![FreeLLMAPI desktop app](../../../repo-assets/desktop.png)
-
-**[Get it from the Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** on Windows, or **[download from Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest)** — the macOS `.dmg`, the Windows `FreeLLMAPI-Setup-<version>.exe` installer and the portable `FreeLLMAPI-<version>-win.zip` are built and attached to every release by the [`desktop-release`](../../../.github/workflows/desktop-release.yml) workflow. If the Store won't install it, use the `.exe` or the `.zip` (unzip and run `FreeLLMAPI.exe`); both are unsigned, so Windows SmartScreen or Defender may warn you. See [Windows security warnings and download verification](04-windows-warnings.md) to verify the SHA-256 hash before you run or restore a download. Or build it from this repo in a few minutes:
-
-**Mac downloads:** choose `arm64` for Apple Silicon or `x64` for Intel. Both require macOS 12 Monterey or later and include DMG and ZIP downloads.
-
-**Updating:** the installed app updates itself on macOS, on Windows (the `Setup` installer) and from the Linux AppImage. **⋯ → Check for updates** (or the tray's **Check for Updates…**) downloads the new release and offers **Restart to update**; a full database backup, listed as *Pre-update* on the Backups page, is written before it installs. With **Automatic update check** on, new releases download in the background and install on the next restart or quit; the app never restarts on its own. The Linux `.deb`/`.rpm`/`.tar.xz` and the portable Windows `.zip` update by downloading the new release. The Microsoft Store build never updates itself: the Store installs each update, and the update dialog points to the Store.
-
-> **Note for Windows users building from source:** Building the desktop app requires compiling native SQLite modules for Electron. You must have [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) installed (specifically the "Desktop development with C++" workload) and Python installed before running `npm install`.
+**Prerequisites:** Node.js 20.18+ (below 25) and Bun 1.3+ for module management.
 
 ```bash
-npm install
-npm install --prefix desktop  # install desktop dependencies
-npm run desktop:dist          # macOS  → desktop/dist-electron/FreeLLMAPI-…-macos-arm64.dmg
-npm run desktop:dist:mac:x64  # Intel Mac → desktop/dist-electron/FreeLLMAPI-…-macos-x64.dmg
-npm run desktop:dist:win      # Windows → "desktop/dist-electron/FreeLLMAPI-Setup-….exe"
+bun install
+bun run start                 # → http://127.0.0.1:31415
 ```
 
-> Locally built apps are unsigned, so Windows SmartScreen may warn on first run
-> ("More info" → "Run anyway"); the macOS build launches without Gatekeeper prompts.
-> Full instructions in [desktop/README.md](../../../desktop/README.md).
+The first start builds `server/dist` and `client/dist` automatically when they
+are missing (equivalent to `bun run build`). Prebuild first if you run it as a
+service so the service never needs the build toolchain:
+
+```bash
+bun install && bun run build
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--port <n>` | Preferred port (default `31415`; scans up to the next free port when taken) |
+| `--lan` / `--no-lan` | Bind `0.0.0.0` so other devices can reach the API, or back to `127.0.0.1` (persisted in `config.json`) |
+| `--open` | Open the dashboard in your default browser once the server answers |
+| `-h`, `--help` | Usage |
+
+`FREELLMAPI_HOME` overrides the data directory (default `~/.freellmapi/`).
+
+### Run it as a service
+
+**systemd** (`~/.config/systemd/user/freellmapi.service`, then
+`systemctl --user enable --now freellmapi`):
+
+```ini
+[Unit]
+Description=FreeLLMAPI
+After=network-online.target
+
+[Service]
+WorkingDirectory=/path/to/freellmapi-electron-less
+ExecStart=/usr/bin/node freellmapi.mjs
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+**launchd** (`~/Library/LaunchAgents/co.freellmapi.gateway.plist`, then
+`launchctl load ~/Library/LaunchAgents/co.freellmapi.gateway.plist`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>co.freellmapi.gateway</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/path/to/freellmapi-electron-less/freellmapi.mjs</string>
+  </array>
+  <key>WorkingDirectory</key><string>/path/to/freellmapi-electron-less</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict>
+</plist>
+```
+
+**PM2:**
+
+```bash
+pm2 start freellmapi.mjs --name freellmapi
+pm2 save
+```
+
+The launcher forwards `SIGINT`/`SIGTERM` to the server so its graceful shutdown
+still runs under any of these supervisors.
 
 ## Credentials and where your data lives
 
-The desktop app has **no username or password to set up**. Unlike the server
-(which gates its dashboard behind an email + password account), the desktop
-build signs the dashboard in automatically with a hidden local account, so
-you're never prompted for credentials and never need one.
+The dashboard is gated by an **email + password account** you create on the
+first visit. On a loopback browser (`http://127.0.0.1:31415`) no setup code is
+needed; a first visit from another device (LAN access on) asks for the one-time
+code the server prints at startup.
 
-The only credential you need is your **unified API key** — the
-`freellmapi-…` token your OpenAI/Anthropic client points at. Get it from:
+The only credential your OpenAI/Anthropic clients need is your **unified API
+key** — the `freellmapi-…` token in the **Keys** page header.
 
-- the tray popover — click the tray icon, then **Copy Key**, or
-- the dashboard **Keys** page header (tray → **Open Dashboard**).
+For the terminal launcher, all state lives in `~/.freellmapi/` (or
+`$FREELLMAPI_HOME`):
 
-You do not need to open or edit `freeapi.db` by hand.
+| File | Purpose |
+| --- | --- |
+| `freeapi.db` | SQLite database: provider keys (encrypted), models, settings |
+| `key.txt` | 64-hex `ENCRYPTION_KEY` — **back this up**; losing it makes stored provider keys undecryptable |
+| `config.json` | resolved port and LAN-access flag |
 
-Your settings and data live in one folder per OS (copy it to migrate to
-another machine or into a container):
-
-| OS | Location |
-|----|----------|
-| Windows | `%APPDATA%\FreeLLMAPI\` (e.g. `C:\Users\<you>\AppData\Roaming\FreeLLMAPI\`) |
-| macOS | `~/Library/Application Support/FreeLLMAPI/` |
-| Linux | `~/.config/FreeLLMAPI/` |
-
-That folder holds `freeapi.db` (all keys, models, settings, encrypted at rest),
-`config.json` (window/theme/port/LAN preferences) and `logs/freeapi.log` (what
-the app would print to a terminal if it had one). Copy the first two to move an
-install. For the server (non-desktop) deployment, the equivalent state is the
-`.env` file and the SQLite DB at `server/data/freeapi.db` (or wherever
-`FREEAPI_DB_PATH` points).
+Copy that folder to migrate an install. For a Docker or manual server install,
+the equivalent state is the `.env` file and the SQLite DB at
+`server/data/freeapi.db` (or wherever `FREEAPI_DB_PATH` points).
 
 ## FAQ: passwords, logs, uninstall
 
 ### I forgot my dashboard password
 
-**Desktop app — there is no password.** The dashboard signs itself in with a
-hidden local account, so there is nothing to remember and nothing to reset. If
-you cannot see the dashboard, open it from the tray icon → **Open Dashboard**.
-A browser tab on the same computer (for example http://127.0.0.1:31415) signs in
-the same way. Only another device reaching the app over LAN access is asked to
-sign in.
-
-**Server installs** (Docker, one-liner, `npm run dev`) do have an email +
-password account, and there is no email delivery to send a reset link to. The
-flow is a one-time code printed to the server log:
+The dashboard uses an email + password account you create on first visit, and
+there is no email delivery to send a reset link to. The flow is a one-time code
+printed to the server log:
 
 1. On the login page, click **Forgot password?**, then **Send reset code**.
 2. Read the code from the server log (see below). It looks like this:
@@ -399,34 +435,14 @@ rather than clicking repeatedly.
 | Docker Compose | `docker compose logs -f freellmapi` |
 | Plain Docker | `docker logs -f <container>` (`docker ps` lists the name) |
 | One-liner install | `cd ~/freellmapi && docker compose logs -f freellmapi` |
-| `npm run dev` / `node server/dist/index.js` | the terminal the server is running in |
-| Desktop app | `<data dir>/logs/freeapi.log` — tray icon → right-click → **Open Logs Folder** |
-
-The desktop app has no terminal attached, so it also tees everything it prints
-to a file: `freeapi.log` in the `logs` folder inside the data directory listed
-[above](#credentials-and-where-your-data-lives) — for example
-`~/Library/Application Support/FreeLLMAPI/logs/freeapi.log` on macOS. It keeps
-the current file plus one rotated `freeapi.log.1`, 1 MB each. Open it in any
-text editor; the reset code above appears there too.
+| `bun run start` / `node freellmapi.mjs` | the terminal the launcher runs in (or `journalctl --user -u freellmapi` under systemd) |
+| `bun run dev` / `node server/dist/index.js` | the terminal the server is running in |
 
 ### How do I uninstall?
 
 Removing the app never removes your data directory — deleting that is a
 separate, deliberate step, which is also what makes it safe to reinstall over
 the top.
-
-**Desktop app**
-
-1. Quit from the tray menu (**Quit FreeLLMAPI**). If you turned on *Start at
-   login* in the popover, switch it off first so no stale login item is left.
-2. Remove the application:
-   - **macOS** — drag `FreeLLMAPI.app` from `/Applications` to the Trash.
-   - **Windows** — *Settings → Apps → Installed apps → FreeLLMAPI → Uninstall*.
-   - **Linux** — delete the AppImage, `sudo apt remove freellmapi` for the `.deb`, or `sudo dnf remove freellmapi` for the `.rpm`.
-3. Delete the data directory to remove your keys, settings and logs for good:
-   - **Windows** — `%APPDATA%\FreeLLMAPI\`
-   - **macOS** — `~/Library/Application Support/FreeLLMAPI/`
-   - **Linux** — `~/.config/FreeLLMAPI/`
 
 **Docker**
 
@@ -438,6 +454,4 @@ rm -rf ~/freellmapi               # the one-liner's directory: .env + compose fi
 
 Leave off `-v` if you want to keep the database for a later reinstall.
 
-**From source** — delete the checkout. The state that matters is `.env` and
-`server/data/freeapi.db` (or wherever `FREEAPI_DB_PATH` points), so back those
-up first if you plan to come back.
+**From source (terminal launcher)** — stop the process (or disable the systemd/launchd/PM2 entry), delete the checkout, and delete `~/.freellmapi/` (or `$FREELLMAPI_HOME`) to remove keys and settings for good. Back up `key.txt` and `freeapi.db` first if you plan to come back.

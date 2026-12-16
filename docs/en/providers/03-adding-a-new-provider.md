@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/providers/03-adding-a-new-provider.md)
-
 # Adding a new provider
 
 A contributor walkthrough that mirrors how the existing 105 built-in platforms are wired. Read [`server/src/providers/index.ts`](../../../server/src/providers/index.ts) alongside this guide — it is both the registry and the best documentation of per-platform judgment calls.
@@ -62,7 +60,7 @@ If the platform publishes no limits, set `null` rather than guessing; the unknow
 
 ## 6. Test it
 
-Ship tests under [`server/src/__tests__/providers/`](../../../server/src/__tests__/providers/) following the existing pattern (see `cn-providers.test.ts` for a batch of OpenAI-compat registrations): assert the outgoing request shape (URL, auth header placement, headers), response normalization, and any quirk you introduced. Run the full chain with `npm test` from the repo root — see [docs/testing](../testing/OVERVIEW.md).
+Ship tests under [`server/src/__tests__/providers/`](../../../server/src/__tests__/providers/) following the existing pattern (see `cn-providers.test.ts` for a batch of OpenAI-compat registrations): assert the outgoing request shape (URL, auth header placement, headers), response normalization, and any quirk you introduced. Run the full chain with `bun run test` from the repo root — see [docs/testing](../testing/OVERVIEW.md).
 
 ## Checklist
 
@@ -71,4 +69,4 @@ Ship tests under [`server/src/__tests__/providers/`](../../../server/src/__tests
 - [ ] `validateKey` proven against real 401/403 bodies and public-endpoint gotchas
 - [ ] Free-tier claims verified live (dates and observations in comments, like the rest of `index.ts`)
 - [ ] Catalog seeding decision made explicitly (migration vs hosted catalog vs none)
-- [ ] Provider tests added; root `npm test` green
+- [ ] Provider tests added; root `bun run test` green

@@ -41,13 +41,13 @@ function Get-LockHash {
 
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $packageJson = Join-Path $ProjectRoot 'package.json'
-$lockfile = Join-Path $ProjectRoot 'package-lock.json'
+$lockfile = Join-Path $ProjectRoot 'bun.lock'
 $nodeModules = Join-Path $ProjectRoot 'node_modules'
 $lockStamp = Join-Path $nodeModules '.freellmapi-bootstrap-lock'
 $envFile = Join-Path $ProjectRoot '.env'
 
 if (-not (Test-Path -LiteralPath $packageJson) -or -not (Test-Path -LiteralPath $lockfile)) {
-    throw "Project root must contain package.json and package-lock.json: $ProjectRoot"
+    throw "Project root must contain package.json and bun.lock: $ProjectRoot"
 }
 
 $nodeVersion = Get-CommandVersion -Command 'node' -Argument '--version'
@@ -55,9 +55,9 @@ if ($nodeVersion -lt [Version]'20.18.0' -or $nodeVersion -ge [Version]'25.0.0') 
     throw "Node.js >=20.18.0 and <25.0.0 is required; found $nodeVersion."
 }
 
-$npmVersion = Get-CommandVersion -Command 'npm' -Argument '--version'
-if ($npmVersion -lt [Version]'10.0.0') {
-    throw "npm >=10.0.0 is required; found $npmVersion."
+$bunVersion = Get-CommandVersion -Command 'bun' -Argument '--version'
+if ($bunVersion -lt [Version]'1.3.0') {
+    throw "Bun >=1.3.0 is required; found $bunVersion."
 }
 
 $lockHash = Get-LockHash -Path $lockfile
@@ -71,15 +71,15 @@ Push-Location $ProjectRoot
 try {
     if (-not (Test-Path -LiteralPath $nodeModules) -or $installedLockHash -ne $lockHash) {
         Write-Host 'Installing dependencies...'
-        & npm install
+        & bun install
         if ($LASTEXITCODE -ne 0) {
-            throw "npm install failed with exit code $LASTEXITCODE."
+            throw "bun install failed with exit code $LASTEXITCODE."
         }
 
         $lockHash = Get-LockHash -Path $lockfile
         Set-Content -LiteralPath $lockStamp -Value $lockHash -NoNewline -Encoding ascii
     } else {
-        Write-Host 'Dependencies already match package-lock.json.'
+        Write-Host 'Dependencies already match bun.lock.'
     }
 
     if (-not (Test-Path -LiteralPath $envFile)) {
@@ -100,4 +100,4 @@ try {
     Pop-Location
 }
 
-Write-Host 'Bootstrap complete. Start development with: npm run dev'
+Write-Host 'Bootstrap complete. Start development with: bun run dev'

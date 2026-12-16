@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/testing/02-server-suite.md)
-
 # Server suite
 
 ## Layout
@@ -19,7 +17,7 @@ All server tests live under [`server/src/__tests__/`](../../../server/src/__test
 
 ## Serial forked execution
 
-`npm run test -w server` runs `vitest run --pool=forks --fileParallelism=false`. Two deliberate choices:
+`bun run test -w server` runs `vitest run --pool=forks --fileParallelism=false`. Two deliberate choices:
 
 - **`--pool=forks`** isolates each test file in a fresh process. The suite manipulates real state — better-sqlite3 databases, `process.env`, module-level caches (cooldown maps, health schedulers) — that must not leak between files.
 - **`--fileParallelism=false`** serializes files so shared resources (ports, temp data dirs) cannot collide across concurrently executing files.

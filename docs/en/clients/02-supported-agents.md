@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/clients/02-supported-agents.md)
-
 # Supported agents
 
 [← Back to README](../../../README.md) · [Clients & coding agents](01-agent-clients.md)

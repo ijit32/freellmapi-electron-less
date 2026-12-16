@@ -1,10 +1,8 @@
-**English** · [简体中文](../../zh-cn/install/03-oidc-sso.md)
-
 # Dashboard SSO with OpenID Connect (OIDC)
 
 FreeLLMAPI supports optional **OpenID Connect (OIDC)** sign-in for the dashboard using standard **Authorization Code + PKCE (S256)** (`openid-client` v6). It works with self-hosted identity providers such as **Authentik**, **Authelia**, **Pocket ID**, and **Keycloak**, as well as hosted IdPs like **Okta**, **Microsoft Entra ID**, and **Google**.
 
-OIDC is **completely opt-in**. When `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are not configured, local, Docker, and desktop installs behave identically to before with zero external calls.
+OIDC is **completely opt-in**. When `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are not configured, local, Docker, and terminal-launcher installs behave identically to before with zero external calls.
 
 ---
 

@@ -1,12 +1,10 @@
-# Translating
+# Translating the dashboard UI
 
 The dashboard ships 60 locales under `client/src/i18n/locales/`. `en.json` is the source of
 truth: every other file mirrors its key structure exactly.
 
-Translating the README and the docs pages is a separate job: the tree is `docs/<lang>/<domain>/…`,
-one file per English page with the same name, and each language keeps its own index at
-`docs/<lang>/OVERVIEW.md` (see [zh-cn/OVERVIEW.md](zh-cn/OVERVIEW.md)). The terminology table
-below applies to both.
+This guide covers the dashboard UI locale files only. Documentation under `docs/en/` is
+English-only.
 
 ## Before you open a PR
 
@@ -15,7 +13,7 @@ below applies to both.
 - Run the validator from `client/`:
 
   ```bash
-  npm run check:i18n
+  bun run check:i18n
   ```
 
   It checks all 60 locales for key parity, value types, and matching `{placeholder}` names.

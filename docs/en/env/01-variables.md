@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/env/01-variables.md)
-
 # Environment variable reference
 
 Every variable FreeLLMAPI reads from `.env`, grouped by concern. Defaults and descriptions are derived only from the comments and values in [`.env.example`](../../../.env.example). Variables shown commented out in `.env.example` are optional; their documented default is listed here.
@@ -146,7 +144,7 @@ In Docker, `127.0.0.1` is the container, not your machine — see [03-outbound-p
 | `FREELLMAPI_COMMIT_SHA` | Injected by official builds | Build metadata identifying the exact commit. Normally should not be set in `.env`. |
 | `FREELLMAPI_INSTALL_METHOD` | Injected by official builds (the Docker image sets `docker`) | Install-type metadata used by the update checker. Normally should not be set in `.env`. |
 | `CLIENT_DIST` | Bundled client build | Path to a prebuilt client `dist` directory to serve. Set this only if you build the dashboard separately. |
-| `FREEAPI_ENV_PATH` | `.env` in the repository root | Explicit path to the `.env` file to load. Useful for embedders (e.g. the desktop app, where the code runs from inside a bundle); dotenv silently no-ops on a missing file. |
+| `FREEAPI_ENV_PATH` | `.env` in the repository root | Explicit path to the `.env` file to load. Useful when the process working directory differs from the checkout; dotenv silently no-ops on a missing file. |
 
 Retention note: the analytics, server-log, quota-observation, search-log and decision-log bounds above are applied by one prune pass (`pruneRequestAnalytics` in `server/src/services/request-retention.ts`). It runs after a request is written to request analytics and also on a 5-minute timer (`startRetentionSweep`), so a server that receives no requests still prunes these tables. Both callers share one gate: the pass runs at most once every 60 seconds, and the "daily" quota-observation and hourly-aggregate prunes are gated inside that same pass.
 

@@ -23,8 +23,8 @@ function runPowerShell(args) {
 
 async function makeFixture(t) {
   const fixture = await mkdtemp(join(tmpdir(), 'freellmapi-bootstrap-'));
-  const lockfile = join(fixture, 'package-lock.json');
-  const lockContents = '{"name":"bootstrap-fixture","lockfileVersion":3}\n';
+  const lockfile = join(fixture, 'bun.lock');
+  const lockContents = '{\n  "lockfileVersion": 1\n}\n';
   const lockHash = createHash('sha256').update(lockContents).digest('hex');
 
   await writeFile(join(fixture, 'package.json'), '{"name":"bootstrap-fixture"}\n');

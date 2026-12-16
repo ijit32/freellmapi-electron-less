@@ -1,0 +1,251 @@
+name: Sync upstream core
+
+# Daily sync of the upstream core codebase into this electron-less fork.
+#
+# Only the directories listed in SYNC_PATHS are merged from upstream. Every
+# other path (docs, desktop, scripts, root manifests, workflows) is restored to
+# this fork's version after the 3-way merge, so fork-only changes and deleted
+# paths stay intact while core files still merge cleanly with upstream history.
+#
+# - Default upstream: tashfeenahmed/freellmapi@main
+# - Override with repository variables UPSTREAM_REPO, UPSTREAM_BRANCH, and
+#   UPSTREAM_SYNC_PATHS, or the workflow_dispatch inputs below.
+# - A clean merge is validated (migrations, tests, lint, build) before being
+#   pushed to main.
+# - Core conflicts abort the merge, open or update a tracking issue, and fail
+#   the job. Resolve locally and push; the next run will see upstream is merged.
+# - The workflow is idempotent: if upstream is already an ancestor of main it
+#   exits without changing anything.
+on:
+  schedule:
+    # Run daily at 03:23 UTC to avoid the top-of-hour GitHub Actions peak.
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_repo:
+        description: 'Upstream repository (owner/name or git URL). Empty uses UPSTREAM_REPO variable or tashfeenahmed/freellmapi.'
+        required: false
+        default: ''
+        type: string
+      upstream_branch:
+        description: 'Upstream branch to merge. Empty uses UPSTREAM_BRANCH variable or main.'
+        required: false
+        default: ''
+        type: string
+      sync_paths:
+        description: 'Space-separated core paths to merge from upstream. Empty uses UPSTREAM_SYNC_PATHS or "server client shared cli".'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Validate the merge without pushing to main.'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-core-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge upstream core
+    runs-on: ubuntu-24.04
+    env:
+      UPSTREAM_REPO: ${{ inputs.upstream_repo || vars.UPSTREAM_REPO || 'tashfeenahmed/freellmapi' }}
+      UPSTREAM_BRANCH: ${{ inputs.upstream_branch || vars.UPSTREAM_BRANCH || 'main' }}
+      SYNC_PATHS: ${{ inputs.sync_paths || vars.UPSTREAM_SYNC_PATHS || 'server client shared cli' }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          # Optional PAT: required if main is protected, or if the pushed commit
+          # should trigger normal push-based workflows (GITHUB_TOKEN pushes do not).
+          token: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+
+      - name: Merge upstream core
+        id: merge
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$UPSTREAM_REPO" == http* ]]; then
+            upstream_url="$UPSTREAM_REPO"
+          else
+            upstream_url="https://github.com/${UPSTREAM_REPO}.git"
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream "$upstream_url"
+          git fetch --no-tags upstream "+refs/heads/${UPSTREAM_BRANCH}:refs/remotes/upstream/${UPSTREAM_BRANCH}"
+
+          upstream_ref="upstream/${UPSTREAM_BRANCH}"
+          upstream_sha="$(git rev-parse "$upstream_ref")"
+
+          if git merge-base --is-ancestor "$upstream_ref" HEAD; then
+            echo "Already up to date with ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${upstream_sha:0:7})."
+            echo "up_to_date=true" >> "$GITHUB_OUTPUT"
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "up_to_date=false" >> "$GITHUB_OUTPUT"
+
+          base_sha="$(git merge-base HEAD "$upstream_ref")"
+          noncore_list="$(mktemp)"
+
+          is_sync_path() {
+            local path="$1"
+            local prefix
+            for prefix in $SYNC_PATHS; do
+              case "$path" in
+                "$prefix"|"$prefix"/*) return 0 ;;
+              esac
+            done
+            return 1
+          }
+
+          # Record upstream paths outside the core directories. After the merge
+          # these are reset to HEAD so electron-less deletions and fork-only
+          # files cannot be overwritten or re-introduced from upstream.
+          while IFS= read -r -d '' path; do
+            if ! is_sync_path "$path"; then
+              printf '%s\0' "$path" >> "$noncore_list"
+            fi
+          done < <(git diff -z --name-only "$base_sha" "$upstream_ref")
+
+          merge_msg="chore: sync upstream core from ${UPSTREAM_REPO}@${UPSTREAM_BRANCH} (${upstream_sha:0:7})"
+
+          set +e
+          git merge --no-ff --no-commit -m "$merge_msg" "$upstream_ref"
+          merge_rc=$?
+          set -e
+
+          if [[ ! -f .git/MERGE_HEAD ]]; then
+            rm -f "$noncore_list"
+            echo "::error::git merge failed before creating a merge state (exit ${merge_rc})."
+            exit 1
+          fi
+
+          while IFS= read -r -d '' path; do
+            if git cat-file -e "HEAD:${path}" 2>/dev/null; then
+              git checkout HEAD -- "$path"
+            else
+              git rm -f --ignore-unmatch -q -- "$path" 2>/dev/null || true
+              rm -f -- "$path"
+            fi
+          done < "$noncore_list"
+          rm -f "$noncore_list"
+
+          conflicts="$(git diff --name-only --diff-filter=U | sort -u)"
+          if [[ -n "$conflicts" ]]; then
+            printf '%s\n' "$conflicts" > "$RUNNER_TEMP/upstream-sync-conflicts.txt"
+            echo "Core merge conflicts:"
+            printf '%s\n' "$conflicts"
+            git merge --abort || git reset --hard HEAD
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git commit --allow-empty --no-verify -m "$merge_msg"
+          echo "conflict=false" >> "$GITHUB_OUTPUT"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          echo "upstream_sha=${upstream_sha}" >> "$GITHUB_OUTPUT"
+          echo "Merged ${upstream_sha:0:7} into $(git rev-parse --short HEAD) (core paths: ${SYNC_PATHS})."
+
+      - name: Report merge conflicts
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Upstream core sync conflict: ${UPSTREAM_REPO}:${UPSTREAM_BRANCH}"
+          body="$RUNNER_TEMP/upstream-sync-issue.md"
+          {
+            echo "Merging core paths (\`${SYNC_PATHS}\`) from \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\` into \`main\` hit conflicts."
+            echo
+            echo "**Conflicting files**"
+            echo '```'
+            cat "$RUNNER_TEMP/upstream-sync-conflicts.txt"
+            echo '```'
+            echo
+            echo "Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "Resolve locally:"
+            echo '```bash'
+            echo "git fetch ${UPSTREAM_REPO} ${UPSTREAM_BRANCH}"
+            echo "git merge --no-commit FETCH_HEAD"
+            echo '```'
+          } > "$body"
+
+          existing="$(gh issue list --state open --search "$title in:title" --limit 1 --json number --jq '.[0].number // empty')"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body-file "$body"
+          else
+            gh issue create --title "$title" --body-file "$body"
+          fi
+          exit 1
+
+      - name: Refresh lockfiles
+        if: steps.merge.outputs.merged == 'true'
+        run: |
+          set -euo pipefail
+          bun install
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git add bun.lock package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit --no-verify -m "chore: refresh lockfiles for upstream core sync"
+          fi
+
+      - name: Check migration round trip
+        if: steps.merge.outputs.merged == 'true'
+        run: bun run test:migrations
+
+      - name: Run tests
+        if: steps.merge.outputs.merged == 'true'
+        run: bun run test
+
+      - name: Lint
+        if: steps.merge.outputs.merged == 'true'
+        run: bun run lint
+
+      - name: Build workspaces
+        if: steps.merge.outputs.merged == 'true'
+        run: bun run build
+
+      - name: Push to main
+        if: steps.merge.outputs.merged == 'true' && !inputs.dry_run
+        run: git push origin HEAD:main
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Upstream core sync"
+            echo "- Upstream: \`${UPSTREAM_REPO}@${UPSTREAM_BRANCH}\`"
+            echo "- Core paths: \`${SYNC_PATHS}\`"
+            echo "- Up to date: \`${{ steps.merge.outputs.up_to_date || 'false' }}\`"
+            echo "- Conflict: \`${{ steps.merge.outputs.conflict || 'false' }}\`"
+            echo "- Merged: \`${{ steps.merge.outputs.merged || 'false' }}\`"
+            echo "- Dry run: \`${{ inputs.dry_run || false }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

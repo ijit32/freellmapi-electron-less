@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/providers/04-recurring-credit-gateways.md)
-
 # ElectronHub and Experiential Labs
 
 Both providers use bearer-authenticated Chat Completions at their `/v1` base

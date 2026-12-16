@@ -1,0 +1,8 @@
+# Bun is only the module manager here; the app itself runs on Node.
+#
+# linker = "hoisted" keeps a flat node_modules like npm's. The repo's
+# TypeScript build emits declarations that must name types through
+# node_modules/@types/... paths (Bun's default isolated layout symlinks them
+# into node_modules/.bun/... and tsc fails with TS2742).
+[install]
+linker = "hoisted"

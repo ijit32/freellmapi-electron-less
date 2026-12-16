@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/deployment/02-updates-and-backup.md)
-
 # Updates and backup
 
 Keeping a Docker deployment current, protecting the SQLite data volume, and making installs reproducible with declarative configuration.
@@ -33,7 +31,7 @@ The dashboard has a single update surface, the update dialog (**⋯ → Check fo
 | `FREELLMAPI_UPDATE_CHECK` | Enabled | Set to `off` to switch off the checker and prevent Git discovery or outbound update-check requests. This also switches off the automatic release reminder, a separate dashboard setting (the **Automatic update check** switch in the update dialog) that is off until turned on there. |
 | `FREELLMAPI_UPDATE_GITHUB_TOKEN` | Empty (anonymous checks) | Optional token used only for update checks against GitHub. Use a narrowly scoped token only if higher rate limits are needed; generic `GITHUB_TOKEN` values are intentionally ignored. |
 
-Two build-level facts back the version display: `FREELLMAPI_INSTALL_METHOD=docker` tells the server which upgrade path to suggest, and the runtime image copies `desktop/package.json` — where the release version lives, since `server/package.json` tracks the workspace — as a ~400-byte manifest so a container install can name its own version (#703).
+Two build-level facts back the version display: `FREELLMAPI_INSTALL_METHOD=docker` tells the server which upgrade path to suggest, and the runtime image copies `version.json` from the repo root — where the release version lives, since `server/package.json` tracks the workspace — as a tiny manifest so a container install can name its own version (#703).
 
 ## Backing up the SQLite data volume
 

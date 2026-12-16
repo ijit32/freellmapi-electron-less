@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/env/03-outbound-proxies.md)
-
 # Outbound proxies
 
 How FreeLLMAPI routes its provider-bound traffic through proxies, which variables win when several are set, and the Docker networking gotchas that come with that.

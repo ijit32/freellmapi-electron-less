@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/api/02-idempotency.md)
-
 # Idempotency-Key — Safe Retries for Non-Streaming Chat Completions
 
 > **Sources:** `server/src/services/idempotency.ts`, `server/src/routes/proxy.ts:2488-2533` (entry) + `3461-3477` (persist), `server/src/db/migrations/20260901_000001_idempotency_claims.ts`, commit `36b877d` (feature), `95bc46f` (in-flight clarification), env `IDEMPOTENCY_TTL_MS` documented in [`docs/en/env/01-variables.md#idempotency`](../env/01-variables.md#idempotency).

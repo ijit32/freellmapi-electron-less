@@ -31,7 +31,7 @@ fix is out.
 
 A useful report includes:
 
-- Affected version or commit, and how you run it (Docker, `npm run dev`, desktop app).
+- Affected version or commit, and how you run it (Docker, `bun run dev`, or `bun run start`).
 - The impact — what an attacker gets (read keys, bypass auth, RCE, etc.).
 - Steps to reproduce: the exact request, config, or `.env` settings involved.
   Redact your real provider keys.
@@ -57,7 +57,6 @@ In scope:
   and the unified `freellmapi-…` API key.
 - Key handling: AES-256-GCM encryption at rest, `ENCRYPTION_KEY` usage, encrypted
   DB backups, key import/export.
-- The Electron desktop app and its local data directory.
 - The Docker image and packaging (`Dockerfile`, `docker-compose.yml`, the install
   script), including anything that leaks secrets into image layers or logs.
 - Premium license key validation and the signed catalog feed.
@@ -78,7 +77,7 @@ Out of scope:
 ## Hardening tips for self-hosters
 
 - **Keep the localhost binding.** Only set `HOST_BIND=0.0.0.0` on a network you
-  trust. A server run from source (`npm run dev`, `node dist/index.js`) listens on all interfaces (`HOST` defaults to
+  trust. A server run from source (`bun run dev`, `node server/dist/index.js`) listens on all interfaces (`HOST` defaults to
   `::`); set `HOST=127.0.0.1` to keep it local. Put it behind a reverse proxy
   with TLS and auth if it must be reachable more widely. Never expose it straight to the internet.
 - **Protect `ENCRYPTION_KEY` and `.env`.** They decrypt every provider key you

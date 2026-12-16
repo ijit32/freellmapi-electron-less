@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/architecture/00-high-level-index.md)
-
 # Architecture & internals
 
 [← Back to README](../../../README.md) · [Documentation index](../README.md) · [Deep-dive domain](OVERVIEW.md)

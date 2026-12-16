@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/troubleshooting/01-common-issues.md)
-
 # Common issues
 
 ## Docker container cannot reach providers
@@ -41,66 +39,6 @@
 **Symptom:** Quota panel slow to update or shows many rows.
 
 **Fix:** `QUOTA_OBSERVATIONS_RETENTION_DAYS=30` / `QUOTA_OBSERVATIONS_MAX_ROWS=200000` prune daily in `5k`/`250ms` chunks (`4a8f095`); ensure the DB is on a fast volume. Check `server/src/services/request-retention.ts:68-137` and `provider-quota.ts:532-586` correlated `LIMIT 1` seek.
-
-## Password-reset code not visible (desktop)
-
-**Symptom:** `POST /api/auth/forgot-password` prints a one-time code but the desktop app shows nothing.
-
-**Cause:** Finder/Explorer-launched Electron has no attached `stdout`.
-
-**Fix:** Open tray → `Open Logs Folder` → `freeapi.log` (`desktop/src/logger.ts` tee, `installFileLogger` before server boot). Or use `docker logs`.
-
-## Windows: "Smart App Control blocked an app that may be unsafe"
-
-**Symptom:** On Windows 11 with Smart App Control on, the `FreeLLMAPI-Setup-*.exe` installer (or the app it installs) is blocked with "could not verify the publisher" and there is no "Run anyway" button (#1933).
-
-**Cause:** The GitHub `.exe` is not code-signed. Smart App Control only runs files Microsoft's cloud already trusts or that carry a signature from a trusted certificate authority, and it has no per-app exception.
-
-**Fix:** Install FreeLLMAPI from the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: the Store signs its package, so it runs with Smart App Control on, and the Store keeps it updated. Docker Desktop also works (see `install/01-install.md`). Turning Smart App Control off also works, but on some Windows builds it cannot be turned back on without reinstalling Windows.
-
-If the Store itself fails to download or install the app (for example "Something went wrong" after resetting the Store cache), install it directly from the [latest release](https://github.com/tashfeenahmed/freellmapi/releases/latest) instead: `FreeLLMAPI-Setup-<version>.exe` (installer) or `FreeLLMAPI-<version>-win.zip` (portable; unzip and run `FreeLLMAPI.exe`). With Smart App Control off, a SmartScreen "Windows protected your PC" prompt can be passed with **More info → Run anyway** (#2141).
-
-The Store package is built by `npm --prefix desktop run dist:store` on Windows and by the release workflow's "Package Microsoft Store MSIX" step; the `store` job submits it when the `MSSTORE_SUBMIT` repository variable is `draft` or `auto`. Microsoft certifies each Store version, which takes one to three days, so the Store copy can be a release or two behind GitHub. The `store` job does not replace a submission that is still in certification, and the `Microsoft Store catch-up` workflow sends the newest release once the Store is clear (#2103).
-
-## Windows: Microsoft Defender reports `Trojan:Win32/Wacatac.B!ml`
-
-**Symptom:** After you install or open FreeLLMAPI on Windows, Microsoft Defender shows `Trojan:Win32/Wacatac.B!ml` and quarantines `FreeLLMAPI.exe`, the Start menu and desktop shortcuts, and the running FreeLLMAPI processes. The same detection can appear for the Microsoft Store copy, because the Store package contains the same `FreeLLMAPI.exe` (#2179).
-
-**Cause:** The `!ml` suffix means the detection comes from Defender's machine-learning model, not from a signature for a known threat. These models often flag new, unsigned Electron apps. `FreeLLMAPI.exe` is the standard Electron `electron.exe` with our icon and version text added. The GitHub `.exe` is not code-signed, and every release has a new file hash, so each release starts with no reputation.
-
-For v0.16.55 we compared the release files with their sources:
-
-- The installer and the zip on the release page are byte-for-byte the files that the public [GitHub Actions run](https://github.com/tashfeenahmed/freellmapi/actions/runs/46302833938) built from the `v0.16.55` tag.
-- `FreeLLMAPI.exe` has the same code as Electron 38.8.6's `electron.exe` from Electron's own release. Only the resource section (icon, version text, asar checksum) is different. The bundled JavaScript matches a build of the tagged source, and the native modules that the app loads match their upstream releases.
-- `FreeLLMAPI.exe` in the Store package is the same file as in the GitHub zip (SHA-256 `1cc2975f47ae8fd6086bd3ad46e75c67f0a4d4f70a860d8eea37de4a9fa85536` for v0.16.55).
-
-We report the detection to Microsoft as a false positive. Until Microsoft updates its definitions, the detection can come back.
-
-**Check your download:** Get the SHA-256 of the file that you downloaded and compare it with the **SHA-256 checksums** section on the release page, `SHA256SUMS.txt`, or the value that GitHub records for the release (see also the short [Windows security warnings and download verification](../install/04-windows-warnings.md) guide):
-
-```powershell
-Get-FileHash .\FreeLLMAPI-Setup-0.16.55.exe -Algorithm SHA256
-```
-
-The `digest` field of each file in `https://api.github.com/repos/tashfeenahmed/freellmapi/releases/tags/v0.16.55` must show the same value (for example `sha256:5ac27d3f98c87aa1fbe4a2b87e52ac9e189664ea9b5d0894c4bbd95618f98867` for `FreeLLMAPI-Setup-0.16.55.exe`). Change the version in the command and the URL for other releases. If the values are different, do not run the file. Download it again from the [releases page](https://github.com/tashfeenahmed/freellmapi/releases) only.
-
-**Restore the app (only after the check above):** You need admin rights on the PC.
-
-1. Open **Windows Security** → **Virus & threat protection** → **Protection history**.
-2. Select the quarantined `FreeLLMAPI.exe` item, then **Actions** → **Restore**.
-3. Defender then shows a new **Threat found - action needed** item for the same file. Select it and choose **Allow on device**.
-
-Restore each quarantined item (the app and the shortcuts). If Defender removed the files instead of quarantining them, install the app again and then allow it. See Microsoft's [Protection history](https://support.microsoft.com/windows/protection-history-f1e5fd95-09b4-46d1-b8c7-1059a1e09708) page for details. Protection history keeps events for two weeks only.
-
-**Help us:** If you see this detection, add the Defender detection name, the Defender definition version and the FreeLLMAPI version to the issue. This helps the report to Microsoft.
-
-## Update-check shows no update / unsigned build won't auto-update
-
-**Symptom:** Dashboard checker shows `latest > running` but `Squirrel.Mac` refuses, or DMG auto-update fails.
-
-**Cause:** `Squirrel.Mac` verifies code signature. An unsigned local `npm run dist` without certs produces an app but no valid update feed (`desktop/02-logging-and-updates.md`). DMG needs re-stamp via `refresh-mac-update-metadata.mjs` after `Apple stapler`.
-
-**Fix:** Download the signed release from GitHub Releases, or sign with `CSC_*` / `APPLE_ID`.
 
 ## Reverse proxy `TRUST_PROXY` not seeing real client IP
 
@@ -149,6 +87,5 @@ npx freellmapi launch --context-window max
 
 ## Related
 
-- [Desktop](../desktop/OVERVIEW.md) — `freeapi.log` rotation.
 - [Proxy transports](../proxy/OVERVIEW.md) — fetch-relay protocol.
 - [Env vars](../env/01-variables.md) — all knobs.

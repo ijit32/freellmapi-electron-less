@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/cli/02-config-files.md)
-
 # Config files
 
 ## Registry — `cli/tools.json`
@@ -24,7 +22,7 @@ Before each write that changes a file, `config-files.ts` copies the existing fil
 
 ### `tools.test.ts` snapshot
 
-`cli/src/__snapshots__/tools.test.ts.snap` pins the generated file contents for each generator; update with `npm run test -- -u` after changing a generator.
+`cli/src/__snapshots__/tools.test.ts.snap` pins the generated file contents for each generator; update with `bun run test -- -u` after changing a generator.
 
 ## Adding a new generator
 

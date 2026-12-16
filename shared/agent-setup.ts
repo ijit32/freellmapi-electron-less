@@ -1,4 +1,4 @@
-// The renderer can select a catalog entry. The desktop process owns credentials,
+// The renderer can select a catalog entry. The setup bridge owns credentials,
 // destination paths and terminal commands.
 export const terminalAgents = ['codex', 'goose', 'kilo', 'crush', 'mimo'] as const;
 export type TerminalAgent = typeof terminalAgents[number];

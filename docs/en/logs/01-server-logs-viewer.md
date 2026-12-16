@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/logs/01-server-logs-viewer.md)
-
 # Server Logs Viewer
 
 The dashboard includes a live **Server Logs** viewer (accessible from the
@@ -8,7 +6,7 @@ stdout — routing decisions, provider health checks, key cooldowns, quota
 exhaustion, compression fidelity gates, and any `warn`/`error` level events —
 without requiring SSH or container log access.
 
-> **Implementation internals:** the ingest path, structured `providerLog` metadata, boot preload, the `server_logs` / `requests` / `request_attempts` schema, and the desktop file logger (`freeapi.log`) are covered in the [Observability deep-dive](../architecture/06-observability.md). This guide covers the operator-facing dashboard, polling API, and client implementation.
+> **Implementation internals:** the ingest path, structured `providerLog` metadata, boot preload, and the `server_logs` / `requests` / `request_attempts` schema are covered in the [Observability deep-dive](../architecture/06-observability.md). This guide covers the operator-facing dashboard, polling API, and client implementation.
 
 ---
 

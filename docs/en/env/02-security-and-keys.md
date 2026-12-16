@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/env/02-security-and-keys.md)
-
 # Security and key handling
 
 How FreeLLMAPI protects the provider API keys you store in it, and how the `ENCRYPTION_KEY` that makes that protection real is generated, stored, and migrated.
@@ -39,7 +37,7 @@ Steps 2 to 4 apply only outside production. With `NODE_ENV=production` and no va
 
 ## The dev auto-generated key file
 
-Outside production, `ENCRYPTION_KEY` is optional: when unset, a key is auto-generated and written to a file named `.encryption-key` next to the SQLite database — not inside it — with `0600` permissions. This exists so a fresh clone boots under `npm run dev` without manual setup; otherwise the placeholder in `.env.example` would crash the server on boot, which surfaces in the client as "Can't reach the server".
+Outside production, `ENCRYPTION_KEY` is optional: when unset, a key is auto-generated and written to a file named `.encryption-key` next to the SQLite database — not inside it — with `0600` permissions. This exists so a fresh clone boots under `bun run dev` without manual setup; otherwise the placeholder in `.env.example` would crash the server on boot, which surfaces in the client as "Can't reach the server".
 
 Production still requires an explicit env key: a generated key lives only on the local disk, and silently losing it would make every stored API key undecryptable.
 

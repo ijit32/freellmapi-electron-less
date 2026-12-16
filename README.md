@@ -15,17 +15,6 @@ Aggregate free tiers from dozens of providers, plus custom OpenAI-compatible cha
 
 **[freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)** · browse the full catalog: 736 model families, 1,313 free endpoints
 
-**English** · [简体中文](README.zh-cn.md) · [العربية](README.ar.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md) · [日本語](README.ja.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [廣東話](README.zh-HK.md) · [한국어](README.ko.md) · [O'zbekcha](README.uz.md) · [Беларуская](README.be.md)
-
-<p align="center">
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="Download for macOS"></a>
-  <a href="https://apps.microsoft.com/detail/9PBN6G8K2B7F"><img src="repo-assets/badges/microsoft-store.svg" height="48" alt="Get it from Microsoft Store"></a>
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Download for Windows"></a>
-  <a href="docs/en/install/01-install.md#docker-compose"><img src="repo-assets/badges/docker.svg" height="48" alt="Self-host with Docker"></a>
-  <a href="https://play.google.com/store/apps/details?id=co.freellmapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Get it on Google Play"></a>
-  <a href="https://apps.apple.com/app/id6804648934"><img src="repo-assets/badges/app-store.svg" height="48" alt="Download on the App Store"></a>
-</p>
-
 ![FreeLLMAPI dashboard — Models page with the monthly token budget](repo-assets/github-hero.png)
 
 
@@ -44,7 +33,7 @@ Your router updates its own model catalog from a signed feed: new free models, q
 - [How it compares](#how-it-compares)
 - [Features](#features)
 - [Quick start](#quick-start)
-- [Desktop app](#desktop-app)
+- [Run from the terminal](#run-from-the-terminal)
 - [Works with OpenAI-compatible clients](#works-with-openai-compatible-clients)
 - [Languages](#languages)
 - [Premium (live catalog)](#premium-live-catalog)
@@ -176,21 +165,35 @@ Open http://localhost:3001, add your provider keys on the **Keys** page, reorder
 
 The first visit creates the dashboard account. The default install publishes the port only on this machine (`127.0.0.1`), so a browser on this machine creates the account with no code. If the port is open to your LAN (`HOST_BIND=0.0.0.0`), you use plain `docker run`, or a reverse proxy is in front, the form asks for a one-time setup code. The server prints it to its log at startup: read it with `docker compose logs freellmapi`. An earlier install keeps its old `docker-compose.yml` and asks for the code until that file is updated.
 
-On Windows, the easiest path is the desktop app from the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: it is signed (so Smart App Control lets it run) and updates itself. The `.exe` installer on [Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest) is the same app, unsigned (below). On Android, see the experimental [Termux guide](docs/en/install/02-android-termux.md).
+On Windows the same Docker steps work in WSL or any bash shell. On Android, see the experimental [Termux guide](docs/en/install/02-android-termux.md).
 
 Everything else — Docker Compose, local development, declarative startup config, production builds, LAN access, and backups — is in **[docs/en/install/01-install.md](docs/en/install/01-install.md)**.
 
-## Desktop app
+## Run from the terminal
 
-A native menu-bar app lives in [`desktop/`](./desktop): the entire router + dashboard running locally from your tray, with a glass popover showing live request stats.
+No Electron, no tray, no background service helper — one Node process runs the
+whole router and dashboard from your terminal.
 
-![FreeLLMAPI desktop app](repo-assets/desktop.png)
+```bash
+bun install         # module management only — the app itself runs on Node.js
+bun run start       # boots the Express server + dashboard on http://127.0.0.1:31415
+```
 
-**[Download from Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest)** — the macOS `.dmg` and the Windows `.exe` installer are attached to every release. On Windows, prefer the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** version: it is signed, so Smart App Control does not block it, and the Store keeps it updated. No account or password to set up: the only credential you need is the unified API key from the tray popover. Build-from-source steps and where your data lives: [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app).
+`bun run start` (or `node freellmapi.mjs`) sets up a data directory, generates the
+encryption key on first run, and runs the standalone Express server. The first
+build happens automatically when `server/dist` or `client/dist` is missing.
 
-**Windows without the Store:** if the Store won't install it (for example "Something went wrong"), open the [latest release](https://github.com/tashfeenahmed/freellmapi/releases/latest) and download `FreeLLMAPI-Setup-<version>.exe` (installer, updates itself) or `FreeLLMAPI-<version>-win.zip` (portable: unzip and run `FreeLLMAPI.exe`). Both are unsigned, so Windows SmartScreen or Defender may warn you. Check the file's SHA-256 hash before you run or restore it: see [Windows security warnings and download verification](docs/en/install/04-windows-warnings.md). Smart App Control has no per-app exception: if it blocks them, use the Store build or [Docker](docs/en/install/01-install.md#docker-compose) instead.
+| Option | Meaning |
+| --- | --- |
+| `--port <n>` | Preferred port (default `31415`; scans up when taken) |
+| `--lan` / `--no-lan` | Bind `0.0.0.0` so other devices can reach the API (persisted) |
+| `--open` | Open the dashboard in your browser once the server answers |
 
-For macOS 12 Monterey or later, choose **arm64 (Apple Silicon)** or **x64 (Intel)**. Both Mac builds also include a ZIP download.
+Data lives in `~/.freellmapi/` (`FREELLMAPI_HOME` overrides it): `freeapi.db`,
+`key.txt` (the encryption key — back it up), and `config.json` (resolved port,
+LAN flag). First visit creates the dashboard account; on loopback no setup code
+is needed. To run it as a service, use the systemd / launchd / PM2 snippets in
+[docs/en/install/01-install.md](docs/en/install/01-install.md#run-from-the-terminal).
 
 ## Works with OpenAI-compatible clients
 
@@ -209,7 +212,7 @@ FreeLLMAPI is local-first and single-user by design. Your provider keys stay in 
 
 ## Languages
 
-The dashboard ships in **60 languages** (the desktop tray menu in 6). The UI
+The dashboard ships in **60 languages**. The UI
 auto-detects your browser/system language on first load and you can switch any
 time from **⋯ → Settings**; the choice is remembered. Right-to-left languages
 (العربية, עברית, فارسی, اردو) flip the whole layout automatically, and only the
@@ -227,8 +230,7 @@ a great first contribution.
 Translations live in [`client/src/i18n/locales/`](./client/src/i18n/locales) as
 flat JSON files. To fix a string, edit the value in the locale's JSON file. To
 add a language, copy `en.json`, translate the values, and register the locale in
-`client/src/i18n/locale-config.ts` (and `desktop/src/i18n.ts` for the tray
-strings); `npm test` checks every locale for key/placeholder parity — PRs
+`client/src/i18n/locale-config.ts`; `bun run test` checks every locale for key/placeholder parity — PRs
 welcome.
 
 ## Premium (live catalog)
@@ -257,7 +259,7 @@ live-feed routers receive the update the same day we ship it.
 **[Go live at freellmapi.co →](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_bottom#pricing)**
 
 - $19/year or $49 once, lifetime. Stripe checkout; cancel anytime, self-serve.
-- One `fla_` key covers every router you run: desktop, homelab, Raspberry Pi.
+- One `fla_` key covers every router you run: laptop, homelab, Raspberry Pi.
 - Activate in the dashboard under **Premium**; cancel or manage billing
   self-serve at [freellmapi.co/manage](https://freellmapi.co/manage).
 - The router itself stays MIT-licensed and fully free, forever. Premium is only
@@ -322,13 +324,13 @@ One request in, the best free model out: the router picks the highest-priority m
 
 ## FAQ
 
-**Do I need a password?** Not for the desktop app — the dashboard signs itself in with a hidden local account, so there is nothing to set up and nothing to forget. Open it from the tray icon → **Open Dashboard**, or in any browser on the same computer (for example http://127.0.0.1:31415); both sign in on their own. Another device reaching the app over LAN access still sees the sign-in form. Server installs (Docker, one-liner, `npm run dev`) do have an email + password account.
+**Do I need a password?** Yes — the first visit to the dashboard creates an email + password account. On a loopback browser (`bun run start`, Docker publishing `127.0.0.1`) no one-time setup code is needed; a LAN or reverse-proxied first visit asks for the code the server prints at startup.
 
-**I forgot the password on a server install.** Click **Forgot password?** on the login page. There is no email to send a link to, so the one-time code is printed to the server log — read it with `docker compose logs -f freellmapi` (or in the terminal running the server, or in the desktop log file), then enter it on the reset form. The code lasts 15 minutes.
+**I forgot the password?** Click **Forgot password?** on the login page. There is no email to send a link to, so the one-time code is printed to the server log — read it in the terminal running the server (or with `docker compose logs -f freellmapi`), then enter it on the reset form. The code lasts 15 minutes.
 
-**Where are the logs?** In the container log for Docker, in the terminal for a source run, and in `<data dir>/logs/freeapi.log` for the desktop app — reachable from the tray menu's **Open Logs Folder**.
+**Where are the logs?** In the container log for Docker and in the terminal for a source run (`bun run start`).
 
-**How do I uninstall?** Remove the app (Trash on macOS, *Settings → Apps* on Windows, `docker compose down -v` for Docker), then delete the data directory: `%APPDATA%\FreeLLMAPI\`, `~/Library/Application Support/FreeLLMAPI/`, or `~/.config/FreeLLMAPI/`. Uninstalling never touches that folder on its own.
+**How do I uninstall?** Stop the process, then delete the data directory: `~/.freellmapi/` for a source install (`FREELLMAPI_HOME` if you moved it) or the volume/`./data` for Docker. Nothing else is written outside the repo.
 
 Longer answers, per install method: **[docs/en/install/01-install.md#faq-passwords-logs-uninstall](docs/en/install/01-install.md#faq-passwords-logs-uninstall)**.
 
@@ -346,7 +348,7 @@ Contributors very welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev lo
 - **Dashboard polish** — charts on the Analytics page, key rotation UX, batch import of keys from `.env`.
 - **Docs** — more examples, client library snippets for Go/Rust/etc., a deployment recipe for Docker or Fly.
 
-`npm install && npm run dev` gets you the server on :3001 and the dashboard on :5173, both with HMR. For a repeatable setup, use `./scripts/dev-bootstrap.sh` on Bash or `.\scripts\dev-bootstrap.ps1` on PowerShell; each preserves an existing `.env`. PRs should include a test, keep the existing suite green (`npm test`), and match the tsconfig defaults already in the repo. Database migration workflow and the full contributor loop are in [CONTRIBUTING.md](./CONTRIBUTING.md).
+`bun install && bun run dev` gets you the server on :3001 and the dashboard on :5173, both with HMR. For a repeatable setup, use `./scripts/dev-bootstrap.sh` on Bash or `.\scripts\dev-bootstrap.ps1` on PowerShell; each preserves an existing `.env`. PRs should include a test, keep the existing suite green (`bun run test`), and match the tsconfig defaults already in the repo. Database migration workflow and the full contributor loop are in [CONTRIBUTING.md](./CONTRIBUTING.md). Database migration workflow and the full contributor loop are in [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ### Contributors
 

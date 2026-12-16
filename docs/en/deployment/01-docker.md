@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/deployment/01-docker.md)
-
 # Docker
 
 The production image, the Compose quickstart, and everything about running FreeLLMAPI in a container: persistence, ports, health, and the networking gotchas.
@@ -28,7 +26,7 @@ Build shape ([Dockerfile](../../../Dockerfile)):
 - Four stages on the `node:24.22.2-alpine3.24` base (the `NODE_IMAGE` build arg) (`deps` → `runtime-deps` and `build` → `runtime`); only already-built artifacts are copied into the runtime stage.
 - The runtime sets `NODE_ENV=production`, `PORT=3001`, and `FREELLMAPI_INSTALL_METHOD=docker`; the process is `node server/dist/index.js`.
 - A `FREELLMAPI_COMMIT_SHA` ARG/ENV pair sits deliberately after all `COPY` layers: the SHA changes every commit, and placing it higher would invalidate the layer cache for the whole image on each build.
-- The runtime also copies `desktop/package.json` (a 400-byte manifest) so a container install can name its own release version (#703).
+- The runtime also copies `version.json` (a tiny manifest at the repo root) so a container install can name its own release version (#703).
 - `.dockerignore` keeps secrets and local state out of the build context: `.env`, `.env.*`, `*.db` (+ `-wal`/`-shm` sidecars), `.encryption-key`, and `server/data` never enter an image.
 
 ## Compose quickstart

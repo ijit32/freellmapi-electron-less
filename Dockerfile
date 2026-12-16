@@ -60,9 +60,9 @@ COPY --from=runtime-deps --chown=node:node /app/server/node_modules ./server/nod
 COPY --from=build --chown=node:node /app/shared ./shared
 COPY --from=build --chown=node:node /app/server/package.json ./server/package.json
 # The dashboard shows which RELEASE this is, and the release version lives in
-# desktop/package.json (server/package.json tracks the workspace, not the app).
-# One 400-byte manifest so a container install can name its own version (#703).
-COPY --from=build --chown=node:node /app/desktop/package.json ./desktop/package.json
+# version.json at the repo root (server/package.json tracks the workspace, not
+# the app). One tiny manifest so a container install can name its own version (#703).
+COPY --from=build --chown=node:node /app/version.json ./version.json
 COPY --from=build --chown=node:node /app/server/dist ./server/dist
 COPY --from=build --chown=node:node /app/client/dist ./client/dist
 

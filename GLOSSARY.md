@@ -94,7 +94,7 @@ dive wins; fix this file.
 - `server/` — Express proxy (`:3001`), router, quota, providers, DB.
 - `client/` — React + Vite dashboard.
 - `shared/` — `types.ts`, notably the `Platform` union.
-- `cli/`, `desktop/` — CLIs and desktop shell, not the hot path.
+- `cli/` — setup CLIs, not the hot path.
 - `docs/en/architecture/` — router, quota/cooldown, streaming,
   degraded mode, catalog sync, observability.
 - `docs/en/providers/` — per-platform quotas, adding a provider.
@@ -113,10 +113,10 @@ dive wins; fix this file.
 
 ## Contributing pointers
 
-- One change per PR; keep `npm test` green; add a test with the fix.
+- One change per PR; keep `bun run test` green; add a test with the fix.
 - Never invent provider limits, model ids, or endpoints — verify
   against the provider.
 - Schema changes are file-per-migration under
   `server/src/db/migrations/`; never edit an applied migration.
 - `client/src/i18n/locales/en.json` is the i18n source of truth
-  (`npm run check:i18n` in `client/`).
+  (`bun run check:i18n` in `client/`).

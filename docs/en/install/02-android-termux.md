@@ -1,5 +1,3 @@
-**English** · [简体中文](../../zh-cn/install/02-android-termux.md)
-
 # Android (Termux) installation
 
 > Experimental and community-supported. FreeLLMAPI runs locally on the Android device.
@@ -37,7 +35,7 @@ Then clone and start FreeLLMAPI:
 git clone https://github.com/tashfeenahmed/freellmapi.git
 cd freellmapi
 npm install --no-audit --no-fund
-npm run dev
+bun run dev
 ```
 
 An installation warning for the optional `better-sqlite3` package is harmless on Android. If npm asks you to approve dependency install scripts, approve the `esbuild` script and run `npm install` again.
@@ -49,7 +47,7 @@ Open `http://localhost:5173` in a browser on the phone. The API is available at 
 The dashboard contains API keys and administrative controls. Only expose it on a trusted network.
 
 ```bash
-HOST=0.0.0.0 npm run dev:lan
+HOST=0.0.0.0 bun run dev:lan
 ```
 
 Find the phone's local address with Android's Wi-Fi settings or:
@@ -106,7 +104,7 @@ Stop the running development server, then run:
 ```bash
 git pull --ff-only
 npm install --no-audit --no-fund
-npm run dev
+bun run dev
 ```
 
 When reporting an Android issue, include the Android version, Termux source and version, device architecture, `node --version`, and the complete error output.
