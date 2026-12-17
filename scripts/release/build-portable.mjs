@@ -244,13 +244,9 @@ async function main() {
       path.join(bundleDir, 'server', 'package.json'),
     );
     copyDir(path.join(repoRoot, 'server', 'dist'), path.join(bundleDir, 'server', 'dist'));
-    if (!fs.existsSync(path.join(tmpInstall, 'server', 'node_modules'))) {
-      throw new Error('production install did not create server/node_modules');
-    }
-    copyDir(
-      path.join(tmpInstall, 'server', 'node_modules'),
-      path.join(bundleDir, 'server', 'node_modules'),
-    );
+// bun hoists workspace deps to root node_modules; server/node_modules may not exist
+    // root node_modules is sufficient for Node resolution and is copied below
+    copyDir(path.join(tmpInstall, 'node_modules'), path.join(bundleDir, 'server', 'node_modules'));
     copyDir(path.join(tmpInstall, 'node_modules'), path.join(bundleDir, 'node_modules'));
 
     copyDir(path.join(repoRoot, 'shared'), path.join(bundleDir, 'shared'));

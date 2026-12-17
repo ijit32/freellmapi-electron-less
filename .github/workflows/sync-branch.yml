@@ -28,3 +28,5 @@ jobs:
       # Optional: push local changes back to remote
       - name: Push updated branch
         run: git push origin HEAD:main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
