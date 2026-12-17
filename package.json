@@ -19,6 +19,7 @@
     "build": "bun run --filter @freellmapi/server build && bun run --filter freellmapi build && bun run --filter @freellmapi/client build",
     "lint": "bun run --filter @freellmapi/server lint && bun run --filter freellmapi lint",
     "build:server": "bun run --filter @freellmapi/server build",
+    "release:portable": "node scripts/release/build-portable.mjs",
     "test:migrations": "bun run --filter @freellmapi/server test:migrations",
     "db:migration:up": "bun run --filter @freellmapi/server db:migration:up",
     "db:migration:down": "bun run --filter @freellmapi/server db:migration:down",

@@ -4,6 +4,7 @@ This is the user entry point — start here to install the gateway, call the Ope
 
 ## Guides
 
+- **[Standalone bundle](release/01-standalone.md)** — portable binary release for Linux, macOS, and Windows: download, verify, run, data location, uninstall.
 - **[Install & deploy](install/01-install.md)** — quick start, local development, declarative startup config, backups, the terminal launcher, where your data lives, and an FAQ on password resets, logs and uninstalling.
 - **[API reference](api/01-rest-api.md)** — chat completions, `auto:*` routing strategies, streaming, tool calling, vision, Gemini Google Search grounding, embeddings, response headers, and the Anthropic Messages surface.
 - **[Supported agents](clients/02-supported-agents.md)** — every agent FreeLLMAPI works with and its one-line setup command.

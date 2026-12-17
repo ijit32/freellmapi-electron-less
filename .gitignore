@@ -28,3 +28,9 @@ monetization/
 
 # Personal Claude Code settings (see CONTRIBUTING.md)
 .claude/settings.local.json
+
+# Generated graphify knowledge graph
+graphify-out/
+
+# Portable release artifacts (bun run release:portable)
+/release/

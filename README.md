@@ -62,6 +62,18 @@ node freellmapi.mjs
 
 `bun run start` is equivalent to `node freellmapi.mjs`.
 
+## Standalone releases
+
+Build a portable bundle for the current OS and architecture:
+
+```bash
+bun run release:portable
+```
+
+The output is `release/freellmapi-<version>-<os>-<arch>.tar.gz` (`.zip` on Windows), containing the launcher, compiled server, dashboard, production dependencies, and a bundled Node.js runtime. No system Node.js or Bun installation is needed to run it. Extract the archive and run `./freellmapi --open` (`freellmapi.cmd --open` on Windows).
+
+Native modules (`better-sqlite3`, `sharp`) match the build machine, so each target must be built on a matching runner. The **Standalone release** workflow builds Linux x64/arm64, macOS x64/arm64, and Windows x64; pushing a `v*` tag publishes the archives and checksums to GitHub Releases. The bundle version defaults to `version.json`; override with `--version <version>` or `RELEASE_VERSION`.
+
 ## Data and credentials
 
 The launcher keeps everything in the platform `userData` directory, matching the upstream desktop app:
