@@ -1,0 +1,30 @@
+name: Sync remote branch
+
+# Auto-fetch + merge origin/main into this branch
+# Runs on push to main and on PRs targeting main
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  sync:
+    name: Fetch & merge
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install git
+        run: sudo apt-get update && sudo apt-get install -y git
+
+      - name: Pull remote changes
+        run: |
+          git fetch origin
+          git pull --rebase origin main
+
+      # Optional: push local changes back to remote
+      - name: Push updated branch
+        run: git push origin HEAD:main
