@@ -1,15 +1,5 @@
 # Common issues
 
-## Docker container cannot reach providers
-
-**Symptom:** `ECONNREFUSED` or timeouts to `127.0.0.1:11434` (Ollama) or `localhost` from inside the container, but the host can reach them.
-
-**Cause:** `127.0.0.1` inside the container is the container itself, not the host. See `deployment/01-docker.md` container-cannot-reach-providers gotcha.
-
-**Fix:** Use `host.docker.internal` (Docker Desktop) or `172.17.0.1` / host's LAN IP (Linux), and ensure the proxy (Clash/v2rayN/sing-box) listens on `0.0.0.0` not `127.0.0.1`. Compose `host-gateway` mapping: `extra_hosts: ["host.docker.internal:host-gateway"]`.
-
-**Diagnose:** the image has no `curl`, so use Node: `docker compose exec freellmapi node -e "fetch('http://host.docker.internal:11434/api/tags').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"`.
-
 ## Empty chain `400`
 
 **Symptom:** `POST /v1/chat/completions` returns `400` "The active fallback chain '<name>' has no enabled models." (or `Profile '<name>' has no enabled models.` for `auto:<name>`).

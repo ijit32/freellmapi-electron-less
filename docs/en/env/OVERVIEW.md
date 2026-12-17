@@ -12,7 +12,7 @@ For getting an install running in the first place, see [Install & deploy](../ins
 | --- | --- |
 | [01-variables.md](01-variables.md) | Full variable reference grouped by concern (server/bind, security, rate limits, routing overrides, outbound proxies, body/media limits, misc), with defaults taken verbatim from `.env.example`. |
 | [02-security-and-keys.md](02-security-and-keys.md) | `ENCRYPTION_KEY` lifecycle: generation, dev auto-generated key file, AES-256-GCM at-rest encryption of stored provider keys, key-file-out-of-DB hardening, and data-directory permissions. |
-| [03-outbound-proxies.md](03-outbound-proxies.md) | Outbound proxy configuration: scheme support, resolution-chain precedence (`PROXY_URL` through `HTTP_PROXY`), `NO_PROXY` bypasses, the Docker `host.docker.internal` gotcha, and the related inbound rate-limit knobs. |
+| [03-outbound-proxies.md](03-outbound-proxies.md) | Outbound proxy configuration: scheme support, resolution-chain precedence (`PROXY_URL` through `HTTP_PROXY`), `NO_PROXY` bypasses, and the related inbound rate-limit knobs. |
 
 ## Conventions
 

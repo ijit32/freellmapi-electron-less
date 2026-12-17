@@ -26,7 +26,6 @@ import { Tooltip } from '@/components/tooltip'
 import { SUPPORTED_LOCALES, type Locale, useI18n } from '@/i18n'
 import { type Theme, useTheme } from '@/theme-context'
 import { apiFetch } from '@/lib/api'
-import { useDesktopLoginItem } from '@/lib/desktop-login-item'
 
 // Small info affordance used next to labels a first-time user can't be expected
 // to understand. It's a real <button> so it reaches the tooltip by keyboard
@@ -551,7 +550,6 @@ type SystemDateMode = 'off' | 'web_search' | 'always'
 function GeneralSection({ open }: { open: boolean }) {
   const { t } = useI18n()
   const { theme, setTheme } = useTheme()
-  const loginItem = useDesktopLoginItem()
   const [systemDateMode, setSystemDateMode] = useState<SystemDateMode>('off')
   const [readyOnlyModels, setReadyOnlyModels] = useState(false)
 
@@ -648,19 +646,6 @@ function GeneralSection({ open }: { open: boolean }) {
           />
         )}
       />
-      {loginItem.enabled !== null && (
-        <Row
-          label={t('settings.startAtLogin')}
-          hint={t('settings.startAtLoginHelp')}
-          control={(
-            <Switch
-              aria-label={t('settings.startAtLogin')}
-              checked={loginItem.enabled}
-              onCheckedChange={checked => void loginItem.toggle(checked)}
-            />
-          )}
-        />
-      )}
     </>
   )
 }

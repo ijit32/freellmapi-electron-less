@@ -2,85 +2,35 @@
 
 [← Back to README](../README.md) · [Documentation index](../README.md)
 
-Everything about getting FreeLLMAPI running: the one-liner, Docker Compose, local development, declarative config, production builds, running from the terminal, where your data lives, and how to reset a password, read the logs, or uninstall.
+Everything about getting FreeLLMAPI running: the terminal-launcher quick start, local development, declarative config, production builds, the launcher options, where your data lives, and how to reset a password, read the logs, or uninstall.
 
-- [Quick start (one-liner)](#quick-start-one-liner)
-- [Docker Compose](#docker-compose)
+- [Quick start](#quick-start)
 - [Local development](#local-development)
 - [Declarative startup config](#declarative-startup-config)
-- [Docker image & operations](#docker-image--operations)
 - [Run from the terminal](#run-from-the-terminal)
 - [Credentials and where your data lives](#credentials-and-where-your-data-lives)
 - [FAQ: passwords, logs, uninstall](#faq-passwords-logs-uninstall)
 
-## Quick start (one-liner)
+## Quick start
 
-Docker required — sets up `~/freellmapi`, generates an encryption key, pulls the image, and starts the container:
+No Electron and no tray: one Node process serves the API and the dashboard. The terminal launcher is the supported install path.
+
+**Prerequisites:** Node.js 20.18+ (below 25) and Bun 1.3+ for module management.
 
 ```bash
-curl -fsSL https://freellmapi.co/install.sh | bash
+git clone https://github.com/ijit32/freellmapi-electron-less.git
+cd freellmapi-electron-less
+bun install
+bun run start                 # → http://127.0.0.1:31415
 ```
 
-Prefer to read before you pipe to bash? [The script is here](https://freellmapi.co/install.sh). Re-running it is safe: your `.env` (and encryption key) is preserved and the container updates to `:latest`. Override the defaults with `FREELLMAPI_DIR`, `PORT`, or `HOST_BIND` env vars.
+The first start builds `server/dist` and `client/dist` automatically when they are missing. Open http://127.0.0.1:31415, add your provider keys on the **Keys** page, reorder the **Fallback Chain** to taste, and grab your unified API key from the **Keys** page header. That unified key is what you point your OpenAI SDK at.
 
-On Windows, the Docker steps work in WSL or any bash shell, or use the Node terminal launcher ([below](#run-from-the-terminal)) from PowerShell.
+State lives in the platform `userData` directory (`$XDG_CONFIG_HOME/FreeLLMAPI` or `~/.config/FreeLLMAPI` on Linux, `~/Library/Application Support/FreeLLMAPI` on macOS, `%APPDATA%\FreeLLMAPI` on Windows); set `FREELLMAPI_HOME` to keep it somewhere else. For the launcher options (`--port`, `--lan` / `--no-lan`, `--open`), test mode, and running it as a service, see [Run from the terminal](#run-from-the-terminal); for the files inside that directory, see [Credentials and where your data lives](#credentials-and-where-your-data-lives).
 
-On Android, see the experimental [Termux installation guide](02-android-termux.md). It uses Node's built-in SQLite driver and does not require the Android NDK.
+On Windows, run the same commands from PowerShell. On Android, see the experimental [Termux installation guide](02-android-termux.md). It uses Node's built-in SQLite driver and does not require the Android NDK.
 
-Open http://localhost:3001, add your provider keys on the **Keys** page, reorder the **Fallback Chain** to taste, and grab your unified API key from the **Keys** page header. That unified key is what you point your OpenAI SDK at.
-
-Your install keeps itself updated from the signed catalog feed. The current full catalog is listed at [freellmapi.co/models](https://freellmapi.co/models.html).
-
-## Docker Compose
-
-Runs the API and dashboard together on port 3001 and persists SQLite in a named volume.
-
-**Prerequisites:** Docker, Docker Compose, OpenSSL.
-
-*On macOS / Linux (Bash):*
-```bash
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
-
-# Generate an encryption key for at-rest key storage
-ENCRYPTION_KEY="$(openssl rand -hex 32)"
-printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
-
-docker compose up -d
-```
-
-*On Windows (PowerShell):*
-```powershell
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
-
-$Bytes = New-Object Byte[] 32
-[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($Bytes)
-$ENCRYPTION_KEY = -join ($Bytes | ForEach-Object { "{0:x2}" -f $_ })
-"ENCRYPTION_KEY=$ENCRYPTION_KEY`nPORT=3001" | Out-File -Encoding utf8 .env
-docker compose up -d
-```
-
-> **Creating the first account under Docker.** With this compose file the port is published only on `127.0.0.1`, so a browser on this machine creates the first account with no code. With `HOST_BIND=0.0.0.0`, plain `docker run`, or a reverse proxy in front, you need a setup code: while no dashboard account exists, the server prints a one-time code in its log at each start (`docker compose logs freellmapi`): `First-run setup code: <code>`. Enter it in the **Setup code** field that the sign-up form shows after the first try. A `docker-compose.yml` from an earlier install asks for the code until you update it. An `admin` entry in the [declarative startup config](#declarative-startup-config) creates the account instead, and then no code is made.
-
-> **Reaching it from another machine?** By default the container is published only on `127.0.0.1`, so `http://<server-ip>:3001` won't load from another device (the page just hangs). To expose it on your LAN — e.g. a Raspberry Pi at `http://192.168.1.x:3001` — start it with `HOST_BIND=0.0.0.0`:
->
-> ```bash
-> HOST_BIND=0.0.0.0 docker compose up -d
-> ```
->
-> Only do this on a trusted network: the proxy is single-user and guarded only by the unified API key.
-
-> **Providers unreachable from the container, but fine from the host?** A container has its own network stack, so two things that work on your machine do not carry over:
->
-> - **A proxy on `127.0.0.1` is not your machine.** Inside the container, loopback is the container itself. If you reach providers through a proxy client on the host (Clash, v2rayN, sing-box, a corporate proxy), point FreeLLMAPI at the host instead: `PROXY_URL=socks5h://host.docker.internal:7890`. The bundled `docker-compose.yml` maps `host.docker.internal` to the host gateway, so this works on plain Linux Docker as well as Docker Desktop. The proxy also has to accept connections from outside loopback (in Clash, `allow-lan: true`).
-> - **An IPv6-only host needs IPv6 enabled in Docker.** The default bridge network is IPv4-only, so on a host with no IPv4 route the container cannot reach anything, DNS included. Enable it in `/etc/docker/daemon.json` with `"ipv6": true`, `"ip6tables": true` and a `"fixed-cidr-v6"` range, then restart Docker.
->
-> To see which of these you are hitting, ask the container directly:
->
-> ```bash
-> docker compose exec freellmapi node -e "fetch('https://generativelanguage.googleapis.com/').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"
-> ```
+The model catalog keeps itself up to date from the signed catalog feed. The current full catalog is listed at [freellmapi.co/models](https://freellmapi.co/models.html).
 
 ## Local development
 
@@ -88,8 +38,8 @@ docker compose up -d
 
 *On macOS / Linux (Bash):*
 ```bash
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/ijit32/freellmapi-electron-less.git
+cd freellmapi-electron-less
 bun install
 ENCRYPTION_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
 printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "$ENCRYPTION_KEY" > .env
@@ -98,8 +48,8 @@ bun run dev
 
 *On Windows (PowerShell):*
 ```powershell
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/ijit32/freellmapi-electron-less.git
+cd freellmapi-electron-less
 bun install
 $ENCRYPTION_KEY = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 "ENCRYPTION_KEY=$ENCRYPTION_KEY`nPORT=3001" | Out-File -Encoding utf8 .env
@@ -137,14 +87,8 @@ ENCRYPTION_KEY=<old key> bun run rotate-encryption-key -- --new-key "$NEW_KEY"
 is written unless every value decrypts, so a wrong old key aborts with a
 non-zero exit and an untouched database.
 
-Then put the new key in `.env` (`ENCRYPTION_KEY=$NEW_KEY`) and restart. The
-Docker image has no `tsx` and no TypeScript sources, so `bun run
-rotate-encryption-key` does not work there. Stop the container
-(`docker compose stop freellmapi`) and run the compiled script in a one-off
-container, which reads the old key from `.env` and uses the mounted database:
-`docker compose run --rm freellmapi node server/dist/scripts/rotate-encryption-key.js --new-key "$NEW_KEY"`.
-Then restart the container with the updated `.env`. Take a copy of the
-database file before rotating.
+Then put the new key in `.env` (`ENCRYPTION_KEY=$NEW_KEY`) and restart. Take a
+copy of the database file before rotating.
 
 Request analytics are retained for 90 days or 100000 request rows by default,
 whichever limit prunes first. Set `REQUEST_ANALYTICS_RETENTION_DAYS=0` or
@@ -158,7 +102,7 @@ Open http://localhost:5173 (the Vite dev UI), add your provider keys on the **Ke
 
 > **Reaching the dev UI from another device on your LAN?** Use `bun run dev:lan` — it passes `--host` through to Vite, which then prints a `Network: http://<your-ip>:5173` URL you can open from a phone or another machine. (Plain `bun run dev -- --host` does *not* work here: the root `dev` script is a `concurrently` wrapper, so the flag never reaches Vite.) API calls go through Vite's dev proxy, so no extra server config is needed.
 
-For a production build without Docker:
+For a production build:
 
 ```bash
 bun run build
@@ -167,7 +111,7 @@ node server/dist/index.js     # server + dashboard both served on :3001
 
 ## Declarative startup config
 
-For repeatable Docker/server installs, FreeLLMAPI can apply a JSON config on
+For repeatable installs, FreeLLMAPI can apply a JSON config on
 every boot. Set `FREEAPI_CONFIG_PATH=/path/to/freellmapi.config.json` or put the
 same JSON in `FREEAPI_CONFIG_JSON`. The config is idempotent: existing keys,
 custom providers, model edits, fallback rows, and routing settings are updated
@@ -183,7 +127,7 @@ instead of duplicated.
   ],
   "customProviders": [
     {
-      "baseUrl": "http://host.docker.internal:11434/v1",
+      "baseUrl": "http://127.0.0.1:11434/v1",
       "label": "Ollama",
       "models": [
         { "model": "llama3.1:8b", "displayName": "Local Llama", "supportsTools": true }
@@ -250,58 +194,6 @@ endpoint, or a key entry for a platform that needs a key but has none. Each
 skipped entry writes a `[config]` warning to the server log, so check the log
 after you change the config.
 
-## Docker image & operations
-
-FreeLLMAPI publishes a single production image that contains the Express server and the built React dashboard:
-
-```bash
-docker pull ghcr.io/tashfeenahmed/freellmapi:latest   # or pin a release, e.g. :v1.2.3
-```
-
-The image is multi-arch (`linux/amd64` + `linux/arm64`, so it runs on a Raspberry Pi). Published tags: `latest` (the newest release), `main` (the default branch), `v*.*.*` (git release tags), and `sha-<commit>`.
-
-The included `docker-compose.yml` is the recommended install path:
-
-```bash
-docker compose up -d
-docker compose logs -f freellmapi
-```
-
-**Updating:** `docker compose pull && docker compose up -d` (your volume and `.env` carry over). To update from the dashboard instead, set `WATCHTOWER_TOKEN` in `.env` (e.g. `openssl rand -hex 32`) and start with the opt-in profile:
-
-```bash
-docker compose --profile autoupdate up -d
-```
-
-**⋯ → Check for updates** then shows **Update now** when a newer release exists: a [Watchtower](https://github.com/nicholas-fedor/watchtower) sidecar pulls the image and recreates the `freellmapi` container, and the dashboard reloads when it is back. Watchtower runs with only its token-protected update endpoint, never updates on a schedule, publishes no port and only touches the `freellmapi` container — but it mounts the Docker socket, which is root-equivalent on the host, so the profile stays off unless you start it.
-
-By default the container's port is bound to `127.0.0.1` (localhost only). To reach the dashboard/API from another machine on your network, publish it on all interfaces with `HOST_BIND=0.0.0.0 docker compose up -d` — only on a trusted LAN, since the proxy is single-user.
-
-Plain HTTP over a LAN address works as-is: the security headers that only apply to HTTPS (`upgrade-insecure-requests`, `Cross-Origin-Opener-Policy`, `Origin-Agent-Cluster`) are emitted only when the request actually arrived over TLS — or over loopback, which browsers already treat as a secure context. Behind an HTTPS reverse proxy they come back on automatically, as long as the proxy forwards `X-Forwarded-Proto`. `CSP_UPGRADE_INSECURE_REQUESTS=true|false` overrides the upgrade directive if your setup needs it.
-
-SQLite data is stored in the `freellmapi-data` volume at `/app/server/data`.
-Keep the same `.env` `ENCRYPTION_KEY` and volume when upgrading, because
-provider keys are encrypted at rest. If your host only persists a specific
-directory, set `FREEAPI_DB_PATH=/that/path/freellmapi.db`.
-
-On hosts with ephemeral disks, configure an encrypted backup target:
-
-```env
-FREEAPI_DB_BACKUP_PATH=/app/server/data/freellmapi.db.backup
-# or:
-FREEAPI_DB_BACKUP_URL=https://example.com/freellmapi.db.backup
-FREEAPI_DB_BACKUP_TOKEN=optional-bearer-token
-FREEAPI_DB_BACKUP_KEY=64-char-hex-backup-key
-FREEAPI_DB_BACKUP_INTERVAL_MS=300000
-```
-
-When the database file is missing at startup, FreeLLMAPI restores the backup
-before migrations run. While the server is running it uploads a fresh encrypted
-backup periodically. If `FREEAPI_DB_BACKUP_KEY` is omitted, the app uses
-`ENCRYPTION_KEY` for the backup envelope too.
-
-More Docker operations and examples live in [docker/README.md](../../../docker/README.md).
-
 ## Run from the terminal
 
 No Electron and no tray — a single Node process serves the API and the
@@ -331,7 +223,11 @@ bun install && bun run build
 | `--open` | Open the dashboard in your default browser once the server answers |
 | `-h`, `--help` | Usage |
 
-`FREELLMAPI_HOME` overrides the data directory (default `~/.freellmapi/`).
+The data root defaults to the platform `userData` directory (`$XDG_CONFIG_HOME/FreeLLMAPI` or `~/.config/FreeLLMAPI` on Linux, `~/Library/Application Support/FreeLLMAPI` on macOS, `%APPDATA%\FreeLLMAPI` on Windows). `FREELLMAPI_HOME` overrides it in both production and test modes.
+
+### Test mode
+
+Set `NODE_ENV=test` or `FREELLMAPI_TEST=1`. Test mode uses an OS-assigned ephemeral port and keeps data under `os.tmpdir()/freellmapi-test`, with logs inside the temp root; `config.json` is not written, and production data is never touched. `FREELLMAPI_HOME` overrides the data root and `--port` overrides the port in both modes.
 
 ### Run it as a service
 
@@ -393,18 +289,35 @@ code the server prints at startup.
 The only credential your OpenAI/Anthropic clients need is your **unified API
 key** — the `freellmapi-…` token in the **Keys** page header.
 
-For the terminal launcher, all state lives in `~/.freellmapi/` (or
-`$FREELLMAPI_HOME`):
+The terminal launcher keeps state in the platform `userData` directory, matching the desktop app:
+
+- **Linux:** `$XDG_CONFIG_HOME/FreeLLMAPI`, falling back to `~/.config/FreeLLMAPI`
+- **macOS:** `~/Library/Application Support/FreeLLMAPI`
+- **Windows:** `%APPDATA%\FreeLLMAPI`
+
+`FREELLMAPI_HOME` overrides it.
 
 | File | Purpose |
 | --- | --- |
-| `freeapi.db` | SQLite database: provider keys (encrypted), models, settings |
-| `key.txt` | 64-hex `ENCRYPTION_KEY` — **back this up**; losing it makes stored provider keys undecryptable |
-| `config.json` | resolved port and LAN-access flag |
+| `freeapi.db` | SQLite database: encrypted provider keys, models, settings, request history |
+| `.encryption-key` | 64-hex `ENCRYPTION_KEY`, mode `0600` — same filename the desktop app and standalone server use — **back this up**; losing it makes stored provider keys undecryptable |
+| `config.json` | resolved port and LAN setting, plus desktop fields (`theme`, `locale`, `showInDock`, …) preserved verbatim |
+| `logs/freeapi.log` | launcher + server output, rotated to `freeapi.log.1` at 1 MB |
 
-Copy that folder to migrate an install. For a Docker or manual server install,
-the equivalent state is the `.env` file and the SQLite DB at
-`server/data/freeapi.db` (or wherever `FREEAPI_DB_PATH` points).
+The launcher resolves the key in this order: `ENCRYPTION_KEY` (64 hex chars), `<data root>/.encryption-key`, then a legacy `<data root>/key.txt` from this fork's earlier layout (copied forward to `.encryption-key`; the old file is kept). Otherwise it generates a new `.encryption-key`, but only when `freeapi.db` does not exist. If `freeapi.db` exists and no key is found anywhere, the launcher refuses to start with an explicit error instead of generating a key that would make every stored provider key undecryptable.
+
+Copy the data root to migrate an install. If you run the server straight from
+source (`node server/dist/index.js`) instead of the launcher, the equivalent
+state is the `.env` file and the SQLite DB at `server/data/freeapi.db` (or
+wherever `FREEAPI_DB_PATH` points).
+
+### Reusing the desktop app's database
+
+The desktop app signs the dashboard in with a hidden machine account. A database copied from it may not accept a normal email + password login. If dashboard login matters, start with a fresh database (move the existing one aside) instead of reusing it. Never run the desktop app and this launcher against the same database at the same time.
+
+### Migrating from `~/.freellmapi`
+
+Migration from this fork's old `~/.freellmapi/` directory is manual. Either keep using it with `FREELLMAPI_HOME=~/.freellmapi bun run start`, or move `freeapi.db`, `config.json`, and the key file into the new data root. The old key is `key.txt`; it is picked up automatically as a legacy `<data root>/key.txt` and copied forward to `.encryption-key`. When `~/.freellmapi` exists and is not the active data root, the launcher prints a warning naming both options.
 
 ## FAQ: passwords, logs, uninstall
 
@@ -432,10 +345,7 @@ rather than clicking repeatedly.
 
 | Install method | Where the log goes |
 |----------------|--------------------|
-| Docker Compose | `docker compose logs -f freellmapi` |
-| Plain Docker | `docker logs -f <container>` (`docker ps` lists the name) |
-| One-liner install | `cd ~/freellmapi && docker compose logs -f freellmapi` |
-| `bun run start` / `node freellmapi.mjs` | the terminal the launcher runs in (or `journalctl --user -u freellmapi` under systemd) |
+| `bun run start` / `node freellmapi.mjs` | `<data root>/logs/freeapi.log` (rotated to `freeapi.log.1` at 1 MB; `journalctl --user -u freellmapi` under systemd) |
 | `bun run dev` / `node server/dist/index.js` | the terminal the server is running in |
 
 ### How do I uninstall?
@@ -444,14 +354,4 @@ Removing the app never removes your data directory — deleting that is a
 separate, deliberate step, which is also what makes it safe to reinstall over
 the top.
 
-**Docker**
-
-```bash
-docker compose down -v            # -v also drops the freellmapi-data volume
-docker image rm ghcr.io/tashfeenahmed/freellmapi:latest
-rm -rf ~/freellmapi               # the one-liner's directory: .env + compose file
-```
-
-Leave off `-v` if you want to keep the database for a later reinstall.
-
-**From source (terminal launcher)** — stop the process (or disable the systemd/launchd/PM2 entry), delete the checkout, and delete `~/.freellmapi/` (or `$FREELLMAPI_HOME`) to remove keys and settings for good. Back up `key.txt` and `freeapi.db` first if you plan to come back.
+**From source (terminal launcher)** — stop the process (or disable the systemd/launchd/PM2 entry), delete the checkout, and delete the platform data root (`~/.config/FreeLLMAPI` or `$XDG_CONFIG_HOME/FreeLLMAPI` on Linux, `~/Library/Application Support/FreeLLMAPI` on macOS, `%APPDATA%\FreeLLMAPI` on Windows, or your `$FREELLMAPI_HOME`) to remove keys and settings for good. Back up `.encryption-key` and `freeapi.db` first if you plan to come back.

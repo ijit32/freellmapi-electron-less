@@ -1,15 +1,14 @@
 # Outbound proxies
 
-How FreeLLMAPI routes its provider-bound traffic through proxies, which variables win when several are set, and the Docker networking gotchas that come with that.
+How FreeLLMAPI routes its provider-bound traffic through proxies and which variables win when several are set.
 
-Sources: [`.env.example`](../../../.env.example) (proxy block), [`docker-compose.yml`](../../../docker-compose.yml), the container-networking notes in [docs/en/install/01-install.md](../install/01-install.md), the proxy transports in [`../proxy/01-fetch-relay.md`](../proxy/01-fetch-relay.md) / [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) (`server/src/lib/proxy.ts`, `server/src/lib/config.ts:117-135` for `TRUST_PROXY`).
+Sources: [`.env.example`](../../../.env.example) (proxy block), the proxy transports in [`../proxy/01-fetch-relay.md`](../proxy/01-fetch-relay.md) / [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) (`server/src/lib/proxy.ts`, `server/src/lib/config.ts:117-135` for `TRUST_PROXY`).
 
 - [Proxy chain precedence](#proxy-chain-precedence)
 - [Fetch Relay transport](#fetch-relay-transport-summary)
 - [Per-model network route](#per-model-network-route)
 - [Scheme support](#scheme-support)
 - [NO_PROXY bypasses](#no_proxy-bypasses)
-- [Docker: 127.0.0.1 is the container](#docker-127001-is-the-container)
 - [Related inbound rate-limit knobs](#related-inbound-rate-limit-knobs)
 
 ## Proxy chain precedence
@@ -38,7 +37,7 @@ The standard variables are also read in their lower-case spellings (`all_proxy`,
 
 ## Fetch Relay transport (summary)
 
-For the full application-layer Fetch Relay transport (`PROXY_MODE=fetch-relay`, `PROXY_URL` as relay URL, `FETCH_RELAY_TOKEN` bearer), see [`../proxy/01-fetch-relay.md`](../proxy/01-fetch-relay.md). The forward proxy (`PROXY_MODE=forward`, default) is the traditional `http`/`https`/`socks` CONNECT/SOCKS path documented below; the relay is opt-in and uses `Fetch-Relay-Target`/`Fetch-Relay-Authorization` hop headers, encrypted-at-rest token handling (`encodeFetchRelayToken` → `encrypt()` JSON envelope), `FETCH_RELAY_TOKEN` env precedence over DB (`readEnv('FETCH_RELAY_TOKEN') || dbValue`), `isLoopbackRelayHostname` loopback guard, and the `examples/fetch-relay-worker/` Cloudflare Worker reference. `PROXY_MODE` and `FETCH_RELAY_TOKEN` are documented in detail in the proxy domain and in [01-variables.md](01-variables.md#outbound-proxies) — this page keeps the forward-proxy chain, scheme support, per-key overrides, `NO_PROXY`, loopback guard, and Docker gotchas.
+For the full application-layer Fetch Relay transport (`PROXY_MODE=fetch-relay`, `PROXY_URL` as relay URL, `FETCH_RELAY_TOKEN` bearer), see [`../proxy/01-fetch-relay.md`](../proxy/01-fetch-relay.md). The forward proxy (`PROXY_MODE=forward`, default) is the traditional `http`/`https`/`socks` CONNECT/SOCKS path documented below; the relay is opt-in and uses `Fetch-Relay-Target`/`Fetch-Relay-Authorization` hop headers, encrypted-at-rest token handling (`encodeFetchRelayToken` → `encrypt()` JSON envelope), `FETCH_RELAY_TOKEN` env precedence over DB (`readEnv('FETCH_RELAY_TOKEN') || dbValue`), `isLoopbackRelayHostname` loopback guard, and the `examples/fetch-relay-worker/` Cloudflare Worker reference. `PROXY_MODE` and `FETCH_RELAY_TOKEN` are documented in detail in the proxy domain and in [01-variables.md](01-variables.md#outbound-proxies) — this page keeps the forward-proxy chain, scheme support, per-key overrides, `NO_PROXY`, and loopback guard.
 
 ## Per-key proxy overrides
 
@@ -119,33 +118,6 @@ Otherwise the dashboard requires `https`. A plaintext remote relay set by enviro
 > The outbound chain above (`PROXY_URL`, dashboard, `ALL_PROXY`, … `detectSystemProxy()`, per-key proxy, `NO_PROXY`, loopback guard) steers **FreeLLMAPI → provider** traffic. `TRUST_PROXY` steers the opposite direction — **client → FreeLLMAPI** — by telling Express whether to trust `X-Forwarded-For` / `X-Forwarded-Proto` from a reverse proxy (Caddy/nginx/Traefik). They are independent knobs; setting one does not imply the other. See `server/src/lib/config.ts:117-135` `parseTrustProxy()` vs the outbound chain in `server/src/lib/proxy.ts`.
 
 See also [`../proxy/OVERVIEW.md`](../proxy/OVERVIEW.md) for the full transport scope.
-
-## Docker: 127.0.0.1 is the container
-
-Inside a container, `127.0.0.1` is the container itself — not your machine (#733). If your proxy client runs on the host (Clash, v2rayN, sing-box, a corporate proxy), two adjustments are needed:
-
-1. Point FreeLLMAPI at the host's address instead of loopback:
-
-   ```env
-   PROXY_URL=socks5h://host.docker.internal:7890
-   ```
-
-2. Make sure the proxy listens on more than loopback (in Clash: `allow-lan: true`).
-
-The bundled `docker-compose.yml` maps `host.docker.internal` to the host gateway via an `extra_hosts` entry, so this works on plain Linux Docker too, not just Docker Desktop (which provides the name already):
-
-```yaml
-extra_hosts:
-  - "host.docker.internal:host-gateway"
-```
-
-A second, unrelated way a container can be cut off from providers while the host works fine: on an IPv6-only host, the default bridge network is IPv4-only, so the container cannot reach anything — DNS included. Enable IPv6 in `/etc/docker/daemon.json` (`"ipv6": true`, `"ip6tables": true`, a `"fixed-cidr-v6"` range) and restart Docker.
-
-To see which case you are hitting, ask the container directly:
-
-```bash
-docker compose exec freellmapi node -e "fetch('https://generativelanguage.googleapis.com/').then(r=>console.log('ok',r.status)).catch(e=>console.log('fail',e.cause?.code||e.message))"
-```
 
 ## TRUST_PROXY: inbound vs outbound
 

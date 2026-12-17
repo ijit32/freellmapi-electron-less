@@ -20,7 +20,7 @@ Sources: [`.env.example`](../../../.env.example) (key lifecycle comments), [`ser
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-(or `openssl rand -hex 32`, as the Compose quickstart uses). The placeholder value from `.env.example` (`your-64-char-hex-key-here`) is never accepted as a real key.
+(or `openssl rand -hex 32`). The placeholder value from `.env.example` (`your-64-char-hex-key-here`) is never accepted as a real key.
 
 A typo'd or short key fails fast with an actionable error instead of being silently truncated and only surfacing as a cryptic `node:crypto` failure on the first encrypt call.
 
@@ -58,7 +58,7 @@ Stored provider keys are encrypted with AES-256-GCM using the resolved key. Cons
 
 - **Keep the same `ENCRYPTION_KEY` across restarts and upgrades.** Losing it makes every stored provider key undecryptable; there is no recovery path.
 - The dashboard's key export exists for backup purposes; its rate limit is deliberately much tighter than the general `/api` flood guard (see [01-variables.md](01-variables.md#rate-limits)).
-- The optional encrypted DB backup ([02-updates-and-backup.md](../deployment/02-updates-and-backup.md)) defaults its envelope key to `ENCRYPTION_KEY`; `FREEAPI_DB_BACKUP_KEY` can override that with a separate 64-char hex key.
+- The optional encrypted DB backup defaults its envelope key to `ENCRYPTION_KEY`; `FREEAPI_DB_BACKUP_KEY` can override that with a separate 64-char hex key (see [01-variables.md](01-variables.md#storage-cache-analytics--misc)).
 
 ## Data directory hardening (WAL sidecars)
 
@@ -73,4 +73,4 @@ An operator pointing `FREEAPI_DB_PATH` at a dedicated pre-existing directory can
 
 ## First-run setup code
 
-The first dashboard account is created through the UI. A request whose connection comes from a loopback address (`127.0.0.0/8` or `::1`) can do this with no extra step. Every other request also needs a one-time setup code, printed in the server logs at startup while no account exists. This stops a stranger from claiming a freshly exposed install. There is one Docker exception. The default `docker-compose.yml` publishes the port on the host's `127.0.0.1` only and passes that address in as `FREELLMAPI_HOST_BIND`. Then a browser on the host, which reaches the container from the Docker network gateway, needs no code. Another container on the compose network still needs it. With `HOST_BIND=0.0.0.0` or a LAN address, plain `docker run`, or an older compose file without `FREELLMAPI_HOST_BIND`, every browser needs the code. Behind a reverse proxy, a forwarded client address decides: outside Docker the right-most `X-Forwarded-For` address, and for the Docker exception any `X-Forwarded-For`, `Forwarded` or `X-Real-IP` value. If it is not loopback, the code is needed. A reverse proxy on the same machine that sends none of these headers is treated as local. There is no setting to turn the code off. An `admin` entry in the startup config (`FREEAPI_CONFIG_PATH`) creates the first account before the server starts, so no code is minted (see [Install](../install/01-install.md)).
+The first dashboard account is created through the UI. A request whose connection comes from a loopback address (`127.0.0.0/8` or `::1`) can do this with no extra step. Every other request also needs a one-time setup code, printed in the server logs at startup while no account exists. This stops a stranger from claiming a freshly exposed install. Behind a reverse proxy, a forwarded client address decides: the right-most `X-Forwarded-For` address. If it is not loopback, the code is needed. A reverse proxy on the same machine that sends no such header is treated as local. There is no setting to turn the code off. An `admin` entry in the startup config (`FREEAPI_CONFIG_PATH`) creates the first account before the server starts, so no code is minted (see [Install](../install/01-install.md)).

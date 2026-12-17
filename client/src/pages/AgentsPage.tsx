@@ -1,5 +1,4 @@
 import { useRecentAgents } from './useRecentAgents'
-import { DesktopAgentsPage, desktopAgentBridge } from './DesktopAgentsPage'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, ExternalLink, Globe } from 'lucide-react'
@@ -37,8 +36,7 @@ function masked(value: string): string {
 }
 
 export default function AgentsPage() {
-  const bridge = desktopAgentBridge()
-  return bridge ? <DesktopAgentsPage bridge={bridge} /> : <WebAgentsPage />
+  return <WebAgentsPage />
 }
 
 function WebAgentsPage() {

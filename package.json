@@ -12,10 +12,9 @@
     "start": "node freellmapi.mjs",
     "dev": "concurrently --kill-others-on-fail --names server,client \"bun run --filter @freellmapi/server dev\" \"bun run --filter @freellmapi/client dev\"",
     "dev:lan": "concurrently --kill-others-on-fail --names server,client \"bun run --filter @freellmapi/server dev\" \"bun run --filter @freellmapi/client dev -- --host\"",
-    "test": "bun run test:bootstrap && bun run test:hooks && bun run test:docker && bun run test:standalone && bun run --filter @freellmapi/server test && bun run --filter freellmapi test && bun run --filter @freellmapi/client test --if-present",
+    "test": "bun run test:bootstrap && bun run test:hooks && bun run test:standalone && bun run --filter @freellmapi/server test && bun run --filter freellmapi test && bun run --filter @freellmapi/client test --if-present",
     "test:bootstrap": "node --test scripts/dev-bootstrap.test.mjs",
     "test:hooks": "node --test .claude/hooks/contributing-check.test.mjs",
-    "test:docker": "node --test scripts/docker-entrypoint.test.mjs",
     "test:standalone": "node --test scripts/standalone.test.mjs",
     "build": "bun run --filter @freellmapi/server build && bun run --filter freellmapi build && bun run --filter @freellmapi/client build",
     "lint": "bun run --filter @freellmapi/server lint && bun run --filter freellmapi lint",
@@ -38,7 +37,6 @@
   "trustedDependencies": [
     "better-sqlite3",
     "esbuild",
-    "msw",
     "sharp"
   ]
 }

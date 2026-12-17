@@ -3,10 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { I18nProvider } from '@/i18n'
-import type { DesktopUpdateState } from '@/lib/desktop-updater'
 import { UpdateReminder } from './update-reminder'
 
-const shell = window as Window & { __FREEAPI_UPDATER__?: unknown; __FREEAPI_VERSION__?: string | null }
 let root: Root
 let container: HTMLDivElement
 let fetchMock: ReturnType<typeof vi.fn<(url: string) => Promise<Response>>>
@@ -20,8 +18,8 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
-  shell.__FREEAPI_VERSION__ = '0.16.38'
   fetchMock = vi.fn(async (url) => {
+    if (url === '/api/settings/version') return Response.json({ version: '0.16.38' })
     if (url === '/api/update/release') {
       return Response.json({ tagName: 'v0.16.60', body: null, htmlUrl: 'https://example.test', publishedAt: null })
     }
@@ -33,51 +31,34 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   container.remove()
-  delete shell.__FREEAPI_UPDATER__
-  delete shell.__FREEAPI_VERSION__
   vi.unstubAllGlobals()
 })
 
-async function render(state: DesktopUpdateState | null) {
-  if (state) {
-    shell.__FREEAPI_UPDATER__ = {
-      state: async () => state,
-      check: async () => state,
-      subscribe: () => () => {},
-    }
-  }
+async function flush() {
+  for (let i = 0; i < 4; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+}
+
+async function render() {
   await act(async () => {
     root.render(<I18nProvider initialLocale="en"><UpdateReminder /></I18nProvider>)
   })
+  await flush()
 }
 
 describe('UpdateReminder', () => {
   it('shows the pill when a newer release exists', async () => {
-    await render({ phase: 'unsupported', reason: 'package' })
+    await render()
     expect(fetchMock).toHaveBeenCalledWith('/api/update/release', expect.any(Object))
     expect(document.body.textContent).toContain('v0.16.60')
   })
 
-  it('shows the pill without a desktop shell bridge', async () => {
-    await render(null)
-    expect(document.body.textContent).toContain('v0.16.60')
-  })
-
-  it('never shows the pill in a Microsoft Store build (#2235)', async () => {
-    await render({ phase: 'unsupported', reason: 'store' })
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(document.body.textContent).not.toContain('v0.16.60')
-  })
-
-  it('still shows the pill when the shell bridge fails', async () => {
-    shell.__FREEAPI_UPDATER__ = {
-      state: async () => { throw new Error('bridge gone') },
-      check: async () => { throw new Error('bridge gone') },
-      subscribe: () => () => {},
-    }
-    await act(async () => {
-      root.render(<I18nProvider initialLocale="en"><UpdateReminder /></I18nProvider>)
+  it('stays hidden when the server version is unavailable', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      if (url === '/api/settings/version') return Response.json({ version: null })
+      throw new Error(`Unexpected request to ${url}`)
     })
-    expect(document.body.textContent).toContain('v0.16.60')
+    await render()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/update/release', expect.any(Object))
+    expect(document.body.textContent).not.toContain('v0.16.60')
   })
 })

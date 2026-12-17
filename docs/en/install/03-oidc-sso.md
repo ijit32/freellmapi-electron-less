@@ -2,7 +2,7 @@
 
 FreeLLMAPI supports optional **OpenID Connect (OIDC)** sign-in for the dashboard using standard **Authorization Code + PKCE (S256)** (`openid-client` v6). It works with self-hosted identity providers such as **Authentik**, **Authelia**, **Pocket ID**, and **Keycloak**, as well as hosted IdPs like **Okta**, **Microsoft Entra ID**, and **Google**.
 
-OIDC is **completely opt-in**. When `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are not configured, local, Docker, and terminal-launcher installs behave identically to before with zero external calls.
+OIDC is **completely opt-in**. When `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are not configured, local and terminal-launcher installs behave identically to before with zero external calls.
 
 ---
 
@@ -19,7 +19,7 @@ OIDC is **completely opt-in**. When `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are n
 
 ## Environment variables
 
-All variables can be set in `.env` / Docker Compose, or via the `oidc` object in `FREEAPI_CONFIG_JSON` / `FREEAPI_CONFIG_PATH` (environment variables take precedence).
+All variables can be set in `.env` or as environment variables, or via the `oidc` object in `FREEAPI_CONFIG_JSON` / `FREEAPI_CONFIG_PATH` (environment variables take precedence).
 
 | Variable | Default | Description |
 | --- | --- | --- |

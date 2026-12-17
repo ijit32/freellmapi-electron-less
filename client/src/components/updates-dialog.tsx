@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertCircle, ArrowUpRight, CheckCircle2, CircleArrowUp, Info, Loader2, Store, X } from 'lucide-react'
+import { AlertCircle, ArrowUpRight, CheckCircle2, CircleArrowUp, Info, Loader2, X } from 'lucide-react'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { CopyButton } from '@/components/copy-button'
 import { UPDATE_CHECK_CHANGED_EVENT } from '@/components/update-reminder'
 import { apiFetch } from '@/lib/api'
-import { checkDesktopUpdates, useDesktopUpdater } from '@/lib/desktop-updater'
-import { useDockerUpdate } from '@/lib/docker-update'
-import { RELEASES_URL, STORE_URL } from '@/lib/updates'
+import { RELEASES_URL } from '@/lib/updates'
 import { useI18n } from '@/i18n'
 
-type Installation = 'source' | 'docker' | 'desktop' | 'unknown'
+type Installation = 'source' | 'unknown'
 
 interface CheckResult {
   status: 'current' | 'available' | 'ahead' | 'diverged' | 'unknown' | 'unsupported' | 'disabled'
@@ -21,19 +19,11 @@ interface CheckResult {
   selfUpdate?: boolean
 }
 
-/** Connectivity failures read better as "check your connection" than as a raw code. */
-function isNetworkError(message: string): boolean {
-  return /ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK|ERR_CONNECTION|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|network/i.test(message)
-}
-
-const DOCKER_COMMAND = 'docker compose pull && docker compose up -d'
 const SOURCE_COMMAND = 'git fetch https://github.com/tashfeenahmed/freellmapi.git main && git merge --ff-only FETCH_HEAD && npm ci && npm run build'
 
 /**
  * The one place updates live: opened from the ⋯ menu or the update pill.
- * Shows the running version, one status line and at most one action. The
- * desktop app is driven by its own updater (download → restart); every other
- * install asks the server, which compares the build with GitHub.
+ * Shows the running version, one status line and at most one action.
  */
 export function UpdatesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
@@ -54,16 +44,9 @@ export function UpdatesDialog({ open, onOpenChange }: { open: boolean; onOpenCha
 
 function UpdatesContent() {
   const { t } = useI18n()
-  const desktop = useDesktopUpdater()
-  const docker = useDockerUpdate()
-  const shellVersion = typeof window !== 'undefined'
-    ? (window as { __FREEAPI_VERSION__?: string | null }).__FREEAPI_VERSION__ ?? null
-    : null
   const [result, setResult] = useState<CheckResult | null>(null)
   const [checking, setChecking] = useState(true)
   const [failed, setFailed] = useState(false)
-  // Microsoft Store build: the Store updates it, so no GitHub check (#2235).
-  const [store, setStore] = useState(false)
   const [autoCheck, setAutoCheck] = useState<boolean | null>(null)
   // Asked separately from the check, so the version still shows when it fails.
   const [serverVersion, setServerVersion] = useState<string | null>(null)
@@ -84,13 +67,6 @@ function UpdatesContent() {
     let cancelled = false
     async function check() {
       try {
-        const native = await checkDesktopUpdates()
-        if (cancelled || (native && native.phase !== 'unsupported')) return
-        if (native?.reason === 'store') {
-          setStore(true)
-          return
-        }
-        // Portable and store packages expose the bridge but cannot update in-app.
         const url = attempt > 0 ? '/api/update/check?force=1' : '/api/update/check'
         const response = await apiFetch<CheckResult>(url)
         if (!cancelled) setResult(response)
@@ -116,7 +92,6 @@ function UpdatesContent() {
   }, [])
 
   function retry() {
-    docker.reset()
     setChecking(true)
     setFailed(false)
     setAttempt(n => n + 1)
@@ -139,7 +114,7 @@ function UpdatesContent() {
 
   // The server setting wins over the switch, so the switch cannot change anything.
   const checksOff = result?.status === 'disabled'
-  const version = shellVersion ?? result?.version ?? serverVersion
+  const version = result?.version ?? serverVersion
   const subtitle = version ? `FreeLLMAPI v${version}` : result?.localSha ? `FreeLLMAPI ${result.localSha}` : 'FreeLLMAPI'
   const releaseNotes = (
     <a href={RELEASES_URL} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
@@ -160,79 +135,12 @@ function UpdatesContent() {
   )
 
   function body(): ReactNode {
-    // The setup .exe would install a second app beside the Store one, with its
-    // own empty data folder, so the Store build points only at the Store.
-    if (store) {
-      return (
-        <Status
-          icon="store"
-          stacked
-          title={t('updates.storeTitle')}
-          detail={t('updates.storeDetail')}
-          action={(
-            <a href={STORE_URL} target="_blank" rel="noreferrer noopener" className={buttonVariants({ size: 'sm' })}>
-              {t('updates.openStore')}
-              <ArrowUpRight aria-hidden />
-            </a>
-          )}
-        />
-      )
-    }
-    if (failed && (!desktop || desktop.state.phase === 'idle' || desktop.state.phase === 'checking')) {
+    if (failed) {
       return (
         <Status icon="error" title={t('settings.checkFailed')} detail={t('updates.offline')} action={retryButton}>
           {manualDownload}
         </Status>
       )
-    }
-    if (desktop) {
-      const state = desktop.state
-      switch (state.phase) {
-        case 'idle':
-        case 'checking':
-          return <Status icon="busy" title={t('keys.checking')} />
-        case 'current':
-          return <Status icon="ok" title={t('settings.upToDate')} />
-        case 'available':
-          return (
-            <Status
-              icon="new"
-              title={t('updates.versionAvailable', { version: state.version })}
-              detail={releaseNotes}
-              action={<Button size="sm" onClick={() => void desktop.download()}>{t('settings.downloadUpdate')}</Button>}
-            />
-          )
-        case 'downloading':
-          return (
-            <Status icon="busy" title={t('settings.downloadingUpdate', { percent: state.percent })}>
-              <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={state.percent} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full rounded-full bg-foreground/70 transition-[width]" style={{ width: `${state.percent}%` }} />
-              </div>
-            </Status>
-          )
-        case 'ready':
-          return (
-            <Status
-              icon="new"
-              title={t('updates.versionReady', { version: state.version })}
-              detail={t('settings.updateReadyHint')}
-              action={<Button size="sm" onClick={() => void desktop.install()}>{t('settings.restartToUpdate')}</Button>}
-            />
-          )
-        case 'error':
-          return (
-            <Status
-              icon="error"
-              title={state.during === 'check' ? t('settings.checkFailed') : t('settings.updateInstallFailed')}
-              detail={isNetworkError(state.message) ? t('updates.offline') : state.message}
-              action={retryButton}
-            >
-              {manualDownload}
-            </Status>
-          )
-        default:
-          return null
-      }
     }
 
     if (checking && !result) return <Status icon="busy" title={t('keys.checking')} />
@@ -242,36 +150,15 @@ function UpdatesContent() {
       case 'current':
         return <Status icon="ok" title={t('settings.upToDate')} />
       case 'available':
-        if (result.installation === 'docker' && result.selfUpdate) {
-          if (docker.phase === 'starting' || docker.phase === 'waiting') {
-            return <Status icon="busy" title={t('settings.updatingContainer')} />
-          }
-          if (docker.phase === 'slow') {
-            return <Status icon="busy" title={t('settings.updatingContainer')} detail={t('settings.updateNowSlow')} />
-          }
-          if (docker.phase === 'failed') {
-            return <Status icon="error" title={t('settings.updateInstallFailed')} detail={t('settings.updateNowFailed')} action={retryButton} />
-          }
-          return (
-            <Status
-              icon="new"
-              title={t('settings.updateAvailable')}
-              detail={releaseNotes}
-              action={<Button size="sm" onClick={() => void docker.start()}>{t('settings.updateNow')}</Button>}
-            />
-          )
-        }
-        if (result.installation === 'docker' || result.installation === 'source') {
-          const command = result.installation === 'docker' ? DOCKER_COMMAND : SOURCE_COMMAND
+        if (result.installation === 'source') {
+          const command = SOURCE_COMMAND
           return (
             <Status icon="new" title={t('settings.updateAvailable')} detail={releaseNotes}>
               <div className="mt-3 flex items-start gap-2 rounded-lg bg-muted/60 py-1.5 ps-3 pe-1.5">
                 <code className="min-w-0 flex-1 break-all py-1 font-mono text-[11px] text-muted-foreground">{command}</code>
                 <CopyButton text={command} className="size-7 shrink-0" label={t('common.copy')} />
               </div>
-              {result.installation === 'source' && (
-                <p className="mt-2 text-xs text-muted-foreground">{t('settings.restartAfterUpdate')}</p>
-              )}
+              <p className="mt-2 text-xs text-muted-foreground">{t('settings.restartAfterUpdate')}</p>
             </Status>
           )
         }
@@ -325,7 +212,7 @@ function UpdatesContent() {
           </DialogClose>
         </div>
         <div ref={bodyRef} aria-live="polite" className="px-5 pt-4 pb-5">{body()}</div>
-        {autoCheck !== null && !store && (
+        {autoCheck !== null && (
           <label className={`flex items-center justify-between gap-4 border-t px-5 py-3.5 text-sm ${checksOff ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
             <span className="min-w-0">
               <span className="block text-muted-foreground">{t('settings.autoUpdateCheck')}</span>
@@ -348,7 +235,6 @@ const ICONS = {
   busy: <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />,
   ok: <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />,
   new: <CircleArrowUp className="size-4 text-foreground" aria-hidden />,
-  store: <Store className="size-4 text-foreground" aria-hidden />,
   info: <Info className="size-4 text-muted-foreground" aria-hidden />,
   error: <AlertCircle className="size-4 text-destructive" aria-hidden />,
 }

@@ -13,8 +13,8 @@ any of those are taken seriously. Thanks for reporting them responsibly.
 | 0.14.x and older | No |
 
 Fixes ship on the latest release line. There are no backported patch releases for
-older lines, so the fastest way to stay patched is to track `0.16.x` (Docker users:
-re-pull `:latest`).
+older lines, so the fastest way to stay patched is to track `0.16.x` (source and
+launcher installs: `git pull` and rebuild, or update through the launcher).
 
 ## Reporting a vulnerability
 
@@ -31,7 +31,8 @@ fix is out.
 
 A useful report includes:
 
-- Affected version or commit, and how you run it (Docker, `bun run dev`, or `bun run start`).
+- Affected version or commit, and how you run it (from source with `bun run dev`
+  or `bun run start`, or through the terminal launcher).
 - The impact — what an attacker gets (read keys, bypass auth, RCE, etc.).
 - Steps to reproduce: the exact request, config, or `.env` settings involved.
   Redact your real provider keys.
@@ -57,8 +58,6 @@ In scope:
   and the unified `freellmapi-…` API key.
 - Key handling: AES-256-GCM encryption at rest, `ENCRYPTION_KEY` usage, encrypted
   DB backups, key import/export.
-- The Docker image and packaging (`Dockerfile`, `docker-compose.yml`, the install
-  script), including anything that leaks secrets into image layers or logs.
 - Premium license key validation and the signed catalog feed.
 
 Out of scope:
@@ -66,9 +65,9 @@ Out of scope:
 - Vulnerabilities in upstream LLM providers themselves. Report those to the
   provider. Bugs in *how this router talks to them* are in scope.
 - Anything that requires the operator to deliberately expose the server to the
-  public internet. FreeLLMAPI is a single-user, trusted-network tool: the Docker
-  setup publishes its port on `127.0.0.1` by default, `HOST_BIND=0.0.0.0` is a
-  documented opt-in with a warning attached, and there is no multi-tenant auth by design. "I put it on a
+  public internet. FreeLLMAPI is a single-user, trusted-network tool: it listens
+  on loopback or on the interface you configure, exposing it to the network is a
+  documented operator choice, and there is no multi-tenant auth by design. "I put it on a
   public IP and someone used my quota" is expected behaviour, not a vulnerability.
 - Social engineering, phishing, physical access, or attacks that assume an
   already-compromised host or user account.
@@ -76,15 +75,17 @@ Out of scope:
 
 ## Hardening tips for self-hosters
 
-- **Keep the localhost binding.** Only set `HOST_BIND=0.0.0.0` on a network you
-  trust. A server run from source (`bun run dev`, `node server/dist/index.js`) listens on all interfaces (`HOST` defaults to
-  `::`); set `HOST=127.0.0.1` to keep it local. Put it behind a reverse proxy
-  with TLS and auth if it must be reachable more widely. Never expose it straight to the internet.
+- **Keep the localhost binding.** Set `HOST=127.0.0.1` to keep the dashboard/API
+  reachable only from this machine. A server run from source (`bun run dev`,
+  `node server/dist/index.js`) listens on all interfaces by default (`HOST`
+  defaults to `::`); only expose it on a network you trust. Put it behind a
+  reverse proxy with TLS and auth if it must be reachable more widely. Never
+  expose it straight to the internet.
 - **Protect `ENCRYPTION_KEY` and `.env`.** They decrypt every provider key you
   have stored. Keep them out of git, off shared drives, and backed up somewhere
   safe — losing the key means losing the stored keys. In production always set
   `ENCRYPTION_KEY` explicitly rather than relying on the generated dev fallback.
-- **Update.** Re-pull the Docker image (or `git pull` and rebuild) periodically;
+- **Update.** `git pull` and rebuild (or update through the launcher) periodically;
   dependency and router fixes ride along with feature releases.
 - **Rotate what leaks.** Regenerate the unified API key from the Keys page if a
   client that held it is compromised, and swap out suspect provider keys — the

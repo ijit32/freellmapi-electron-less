@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, CircleArrowUp, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
-import { isStoreBuild } from '@/lib/desktop-updater'
 import { openUpdates } from '@/lib/updates'
 import { useI18n } from '@/i18n'
 
@@ -82,17 +81,11 @@ function writeStored(value: StoredCheck): void {
  */
 export function UpdateReminder() {
   const { t } = useI18n()
-  // Current version: the desktop shell states it outright, so it is read at
-  // render rather than assigned from an effect; a browser or container install
-  // asks the server. Both may be empty → no reminder.
-  const shellVersion = typeof window !== 'undefined'
-    ? (window as { __FREEAPI_VERSION__?: string | null }).__FREEAPI_VERSION__ ?? null
-    : null
   const [serverVersion, setServerVersion] = useState<string | null>(null)
   const [release, setRelease] = useState<LatestRelease | null>(null)
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
-  const version = shellVersion ?? serverVersion
+  const version = serverVersion
 
   // Toggling the opt-in in the Updates dialog re-runs the check immediately, bypassing
   // the day throttle: an operator who just switched it on is asking for an
@@ -104,13 +97,12 @@ export function UpdateReminder() {
   }, [])
 
   useEffect(() => {
-    if (shellVersion) return
     let cancelled = false
     apiFetch<{ version: string | null }>('/api/settings/version')
       .then(r => { if (!cancelled) setServerVersion(r.version ?? null) })
       .catch(() => { /* leave hidden */ })
     return () => { cancelled = true }
-  }, [shellVersion])
+  }, [])
 
   // Throttled automatic check. A dialog already open is left alone; otherwise
   // the pill appears only when a genuinely newer release exists.
@@ -122,9 +114,6 @@ export function UpdateReminder() {
 
     async function check() {
       try {
-        // The Store ships its own updates, often days after GitHub; a pill
-        // here led Store users to the setup .exe and a second app (#2235).
-        if (await isStoreBuild()) return
         const stored = readStored()
         const freshEnough = !forced
           && stored != null

@@ -32,8 +32,8 @@ node --version
 Then clone and start FreeLLMAPI:
 
 ```bash
-git clone https://github.com/tashfeenahmed/freellmapi.git
-cd freellmapi
+git clone https://github.com/ijit32/freellmapi-electron-less.git
+cd freellmapi-electron-less
 npm install --no-audit --no-fund
 bun run dev
 ```
